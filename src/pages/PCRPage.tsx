@@ -50,6 +50,9 @@ import { ChevronLeft, Check, Loader2, Send, AlertCircle, Lock, AlertTriangle, Ey
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { NemsisValidationPanel } from "@/components/nemsis/NemsisValidationPanel";
+import { GaPcrFields } from "@/components/nemsis/GaPcrFields";
+import { useNemsisTarget } from "@/hooks/useNemsisTarget";
+import { gaMedicationEntries, gaProcedureEntries } from "@/lib/nemsis/ga/pcr";
 import { decideFinalization, findingsKey, type ValidationResult } from "@/lib/nemsis/validation";
 import { cn } from "@/lib/utils";
 import { sortLegsForDisplay } from "@/lib/leg-order";
@@ -924,6 +927,22 @@ export default function PCRPage() {
   const [crewMembers, setCrewMembers] = useState<{ m1: CrewMember | null; m2: CrewMember | null; m3: CrewMember | null }>({ m1: null, m2: null, m3: null });
   const [submitting, setSubmitting] = useState(false);
   const [nemsisCheck, setNemsisCheck] = useState<{ result: ValidationResult; ackKey: string | null } | null>(null);
+  const exportTarget = useNemsisTarget(trip?.company_id);
+  const [gaCheck, setGaCheck] = useState<ValidationResult | null>(null);
+  const [gaChecking, setGaChecking] = useState(false);
+  useEffect(() => { setGaCheck(null); }, [trip?.ga_nemsis_json, trip?.vitals_json, trip?.odometer_at_scene, trip?.odometer_at_destination, trip?.attending_medic_id, exportTarget.target]);
+  const checkGeorgia = async () => {
+    if (!trip?.company_id || saving || unsavedFieldCount > 0) { toast.error("Wait for PCR entries to save before checking Georgia submission."); return null; }
+    setGaChecking(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ga-pcr", { body: { action: "validate", trip_id: trip.id, company_id: trip.company_id } });
+      const result = (data as { result?: ValidationResult } | null)?.result;
+      if (error || !result) { toast.error("Georgia check could not run. Nothing was submitted."); return null; }
+      setGaCheck(result);
+      return result;
+    } catch { toast.error("Georgia check could not run. Nothing was submitted."); return null; }
+    finally { setGaChecking(false); }
+  };
   // showUpgradeDialog and upgrading removed — emergency upgrade now handled via crew dashboard
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [assignedCrewCount, setAssignedCrewCount] = useState(0);
@@ -1358,6 +1377,7 @@ export default function PCRPage() {
   };
 
   const handleSubmit = async () => {
+    if (exportTarget.loading || exportTarget.error) { toast.error("Company export target could not be checked. Try again."); return; }
     // In QA fix mode, skip crew signature requirement
     const missing = isQaFixMode ? getMissingItems().filter(m => m !== "Crew Signatures") : getMissingItems();
     if (missing.length > 0) {
@@ -1375,7 +1395,11 @@ export default function PCRPage() {
       }
       // NEMSIS finalization gate (XSD + national/state Schematron), applied only
       // on the NEMSIS certification company so production crews are unaffected.
-      if (trip.company_id) {
+      if (exportTarget.target === "ga-3.5.0") {
+        const result = await checkGeorgia();
+        if (!result || !result.can_finalize) { if (result) toast.error(`Not submitted: ${result.error_count} Georgia error(s) must be fixed.`); setSubmitting(false); return; }
+      }
+      if (trip.company_id && exportTarget.target !== "ga-3.5.0") {
         const { data: co } = await supabase.from("companies").select("nemsis_certification").eq("id", trip.company_id).maybeSingle();
         if (co?.nemsis_certification) {
           const { data, error } = await supabase.functions.invoke("nemsis-validate", { body: { action: "validate_trip", trip_id: trip.id } });
@@ -1483,11 +1507,15 @@ export default function PCRPage() {
       // test_mode by default until the vendor certification window closes,
       // so nothing hits GA DPH production. Failures never block billing.
       try {
-        supabase.functions.invoke("submit-gemsis-pcr", {
+        if (exportTarget.target === "ga-3.5.0") {
+          const { data, error } = await supabase.functions.invoke("ga-pcr", { body: { action: "queue", trip_id: trip.id, company_id: trip.company_id } });
+          if (error || data?.status !== "queued") toast.error("PCR finalized, but Georgia XML was not queued. Retry the Georgia submission.");
+        } else supabase.functions.invoke("submit-gemsis-pcr", {
           body: { trip_id: trip.id, test_mode: true },
         }).catch((err) => console.error("NEMSIS submission queue failed (non-blocking):", err));
       } catch (nemsisErr) {
-        console.error("NEMSIS submission queue failed (non-blocking):", nemsisErr);
+        if (exportTarget.target === "ga-3.5.0") toast.error("PCR finalized, but Georgia XML was not queued. Nothing was transmitted.");
+        else console.error("NEMSIS submission queue failed (non-blocking):", nemsisErr);
       }
 
       if (isQaFixMode) {
@@ -1689,6 +1717,10 @@ export default function PCRPage() {
         </div>
 
         {/* Emergency Upgrade removed — now on crew dashboard only */}
+        {exportTarget.target === "ga-3.5.0" && <>
+          <GaPcrFields snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} />
+          {gaCheck && <NemsisValidationPanel result={gaCheck} title="Georgia pre-submit" checkDescription="Georgia 3.5.0 FATAL and blocking ERROR pre-check" />}
+        </>}
 
         <div className="space-y-3">
           {cards.map((card) => {

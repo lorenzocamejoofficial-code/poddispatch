@@ -30,6 +30,8 @@ import type { Tables } from "@/integrations/supabase/types";
 import { availableCrewOptions } from "@/lib/assignment-pool";
 import { crewExtensionRange } from "@/lib/crew-extension-range";
 import { isSandboxCertBypass } from "@/lib/sandbox-cert-bypass";
+import { useNemsisTarget } from "@/hooks/useNemsisTarget";
+import { gaAssignmentFindings } from "@/lib/nemsis/ga/pcr";
 
 type TruckRow = Tables<"trucks">;
 
@@ -98,6 +100,7 @@ function getWeekLabel(weekDates: string[]): string {
 }
 
 interface TruckDayCellProps {
+  target: ReturnType<typeof useNemsisTarget>;
   truck: TruckRow;
   date: string;
   crew: CrewRecord | undefined;
@@ -113,7 +116,7 @@ interface TruckDayCellProps {
 
 function TruckDayCell({
   truck, date, crew, downRecord, profiles, crews,
-  onAssign, onEdit, onClear, onMarkDown, onRemoveDown,
+  onAssign, onEdit, onClear, onMarkDown, onRemoveDown, target,
 }: TruckDayCellProps) {
   const [editing, setEditing] = useState(false);
   const [m1, setM1] = useState(crew?.member1_id ?? "");
@@ -150,7 +153,8 @@ function TruckDayCell({
   const hasThird = !!m3 && m3 !== "none";
   const missingThirdRole = hasThird && !m3Role;
   const overrideOk = overrideText.trim().toUpperCase() === "OVERRIDE" && overrideReason.trim().length >= 5;
-  const canSave = (composition.valid || overrideOk) && !missingThirdRole;
+  const gaFlags = target.target === "ga-3.5.0" ? gaAssignmentFindings([m1,m2,m3].map(id => profiles.find(p => p.id === id))) : [];
+  const canSave = (composition.valid || overrideOk) && !missingThirdRole && gaFlags.length === 0 && !target.loading && !target.error;
 
   const handleSave = async () => {
     if (missingThirdRole) {
@@ -158,6 +162,8 @@ function TruckDayCell({
       return;
     }
     if (!canSave) {
+      if (gaFlags.length) { toast.error(gaFlags.join(" ")); return; }
+      if (target.loading || target.error) { toast.error("Company export target could not be checked. Try again."); return; }
       toast.error("This crew doesn't meet the minimum-staffing rule. Fix it or type OVERRIDE with a reason.");
       return;
     }
@@ -201,6 +207,8 @@ function TruckDayCell({
   if (editing) {
     return (
       <div className="rounded border bg-card p-2 space-y-1.5">
+        {target.target === "ga-3.5.0" && <p className="text-xs text-muted-foreground">Member 1 · Primary caregiver</p>}
+        {gaFlags.map(flag => <p key={flag} role="alert" className="text-xs text-destructive">{flag}</p>)}
         <Select value={m1} onValueChange={setM1}>
           <SelectTrigger className="h-7 text-[11px]"><SelectValue placeholder="Member 1" /></SelectTrigger>
           <SelectContent>
@@ -305,6 +313,7 @@ function TruckDayCell({
     const thirdRoleLabel = member3RoleLabel(crew.member3_role);
     return (
       <div className="rounded border bg-card p-2 group relative">
+        {gaFlags.map(flag => <p key={flag} role="alert" className="text-xs text-destructive">{flag}</p>)}
         <div className="flex items-center gap-1 mb-1">
           <Badge variant="outline" className="text-[9px] px-1 py-0">{unitCapability === "NONE" ? "NO ATTENDANT" : unitCapability}</Badge>
           {crew.crew_override_reason && (
@@ -370,6 +379,7 @@ function parseWeight(v: string): number | null {
 }
 
 export default function TrucksCrews() {
+  const target = useNemsisTarget();
   const { refreshTrucks } = useSchedulingStore();
   const today = getLocalToday();
 
@@ -693,7 +703,7 @@ export default function TrucksCrews() {
       p_member3_role: m3Val ? m3Role : null,
     } as any);
 
-    if (error) { toast.error("Failed to assign crew"); return; }
+    if (error) { toast.error(error.message.startsWith("eCrew.") ? error.message : "Failed to assign crew"); return; }
     const res = result as any;
     if (!res?.ok) {
       toast.error(res?.error ?? "Crew assignment conflict detected. Refresh and try again.");
@@ -760,7 +770,7 @@ export default function TrucksCrews() {
       crew_override_by: overrideReason ? authUser?.user?.id ?? null : null,
       crew_override_at: overrideReason ? new Date().toISOString() : null,
     } as any).eq("id", crewId);
-    if (error) { toast.error("Failed to update crew"); return; }
+    if (error) { toast.error(error.message.startsWith("eCrew.") ? error.message : "Failed to update crew"); return; }
     toast.success(overrideReason ? "Crew updated with override" : "Crew updated"); fetchAll();
   };
 
@@ -1149,6 +1159,7 @@ export default function TrucksCrews() {
                       return (
                         <td key={date} className={`px-1.5 py-1.5 min-w-[110px] ${isToday ? "bg-primary/5" : ""}`}>
                           <TruckDayCell
+                            target={target}
                             truck={truck}
                             date={date}
                             crew={crew}

@@ -115,7 +115,7 @@ describe("GA pre-submission validation", () => {
   });
   it("requires travel and infectious-exposure answers on all patients; travel type when Yes", () => {
     expect(els(input({ history: {} }))).toEqual(expect.arrayContaining(["eHistory.901", "eHistory.903"]));
-    expect(els(input({ history: { recent_travel: "9923003", infectious_exposure: PN } }))).toContain("eHistory.902");
+    expect(els(input({ history: { recent_travel: "9922005", infectious_exposure: PN } }))).toContain("eHistory.902");
   });
   it("cardiac arrest rejects Not-Value age/DOB; others accept age", () => {
     const i = input(); i.record.patient.age = { nv: "7701003" }; i.record.patient.age_units = { nv: "7701003" };

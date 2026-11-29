@@ -6094,6 +6094,7 @@ export type Database = {
           esrd_dialysis: boolean | null
           expected_revenue: number | null
           fall_risk: boolean | null
+          ga_nemsis_json: Json
           general_weakness: boolean | null
           handoff_accepted_at: string | null
           handoff_initiated_at: string | null
@@ -6275,6 +6276,7 @@ export type Database = {
           esrd_dialysis?: boolean | null
           expected_revenue?: number | null
           fall_risk?: boolean | null
+          ga_nemsis_json?: Json
           general_weakness?: boolean | null
           handoff_accepted_at?: string | null
           handoff_initiated_at?: string | null
@@ -6456,6 +6458,7 @@ export type Database = {
           esrd_dialysis?: boolean | null
           expected_revenue?: number | null
           fall_risk?: boolean | null
+          ga_nemsis_json?: Json
           general_weakness?: boolean | null
           handoff_accepted_at?: string | null
           handoff_initiated_at?: string | null

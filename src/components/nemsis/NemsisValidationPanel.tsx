@@ -24,7 +24,7 @@ function FindingList({ items, tone }: { items: ValidationFinding[]; tone: "error
 }
 
 /** Plain-language NEMSIS validation results, grouped into errors and warnings. */
-export function NemsisValidationPanel({ result, title }: { result: ValidationResult; title?: string }) {
+export function NemsisValidationPanel({ result, title, checkDescription }: { result: ValidationResult; title?: string; checkDescription?: string }) {
   const gating = result.findings.filter((f) => f.enforced !== false);
   const info = result.findings.filter((f) => f.enforced === false);
   const errors = gating.filter((f) => f.level === "ERROR");
@@ -67,7 +67,7 @@ export function NemsisValidationPanel({ result, title }: { result: ValidationRes
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Checked against the NEMSIS 3.5.1 schema and {result.rule_sets.map((r) => `${r.source}${r.version ? ` (${r.version})` : ""}${r.enforced === false ? " — informational" : ""}`).join(", ")} rules · {new Date(result.validated_at).toLocaleString()}
+        {checkDescription ?? `Checked against the NEMSIS 3.5.1 schema and ${result.rule_sets.map((r) => `${r.source}${r.version ? ` (${r.version})` : ""}${r.enforced === false ? " — informational" : ""}`).join(", ")} rules`} · {new Date(result.validated_at).toLocaleString()}
       </p>
     </div>
   );

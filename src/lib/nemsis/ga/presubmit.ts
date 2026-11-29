@@ -102,7 +102,7 @@ export function validateGaSubmission(input: GaSubmissionInput): ValidationFindin
 
   const h = input.history ?? {};
   req(false, "eHistory.901", h.recent_travel, "Recent Travel (answer or pertinent negative)");
-  if (code(h.recent_travel) === "9923003" && !(h.travel_types ?? []).some(answered))
+  if (code(h.recent_travel) === "9922005" && !(h.travel_types ?? []).some(answered))
     add(false, "eHistory.902", "Recent travel type is required when Recent Travel is Yes.");
   req(false, "eHistory.903", h.infectious_exposure, "Recent Exposure to Infectious Disease (answer or pertinent negative)");
   req(false, "eArrest.01", r.arrest.cardiac_arrest, "Cardiac Arrest");
@@ -127,7 +127,7 @@ export function validateGaSubmission(input: GaSubmissionInput): ValidationFindin
     if (answered(t.value) && blank(t.method)) add(false, "eVitals.25", `Vitals set ${i + 1}: Temperature Method is required when a temperature is recorded.`);
   });
   const vt = r.vitals.map((x) => ts(x.datetime));
-  for (let i = 1; i < vt.length; i++) if (vt[i] !== null && vt[i - 1] !== null && vt[i]! < vt[i - 1]!) { add(false, "eVitals.01", "Vitals must be in chronological order."); break; }
+  for (let i = 1; i < vt.length; i++) { const current = vt[i], previous = vt[i - 1]; if (current !== null && previous !== null && current < previous) { add(false, "eVitals.01", "Vitals must be in chronological order."); break; } }
 
   if (injury) {
     if (!r.injury.cause?.some((x) => !blank(x))) add(false, "eInjury.01", "Cause of Injury is required on possible-injury patients.");

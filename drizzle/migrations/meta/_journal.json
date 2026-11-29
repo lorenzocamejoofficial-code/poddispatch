@@ -169,6 +169,13 @@
       "when": 1795974554683,
       "tag": "0023_company_nemsis_export_target",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795975445083,
+      "tag": "0024_ga_pcr_capture_and_crew_guard",
+      "breakpoints": true
     }
   ]
 }

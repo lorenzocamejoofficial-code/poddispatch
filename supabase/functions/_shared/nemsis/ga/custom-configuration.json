@@ -1,0 +1,1683 @@
+[
+  {
+    "id": "eArrest.20",
+    "title": "Who First Initiated CPR",
+    "nemsisElement": "eArrest.20",
+    "definition": "Who first initiated CPR for this EMS event.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itArrest.008.106",
+        "description": "Not Applicable"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eArrest.20\">Who First Initiated CPR</seCustomConfiguration.01><seCustomConfiguration.02>Who first initiated CPR for this EMS event.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Not Applicable\">itArrest.008.106</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eCrew.02",
+    "title": "Crew Member Level",
+    "nemsisElement": "eCrew.02",
+    "definition": "The functioning level of the crew member ID during this EMS patient encounter.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903005",
+    "values": [
+      {
+        "code": "it9925.101",
+        "description": "CT",
+        "nemsisCode": "9925023"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eCrew.02\">Crew Member Level</seCustomConfiguration.01><seCustomConfiguration.02>The functioning level of the crew member ID during this EMS patient encounter.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903005</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"CT\" nemsisCode=\"9925023\">it9925.101</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eDispatch.01",
+    "title": "Dispatch Reason",
+    "nemsisElement": "eDispatch.01",
+    "definition": "The dispatch reason reported to the responding unit.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903001",
+    "values": [
+      {
+        "code": "it2301.123",
+        "description": "Chronic Illness/Medical Condition",
+        "nemsisCode": "2301051"
+      },
+      {
+        "code": "it2301.164",
+        "description": "MIH/CP Visit",
+        "nemsisCode": "2301051"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eDispatch.01\">Dispatch Reason</seCustomConfiguration.01><seCustomConfiguration.02>The dispatch reason reported to the responding unit.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903001</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Chronic Illness/Medical Condition\" nemsisCode=\"2301051\">it2301.123</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"MIH/CP Visit\" nemsisCode=\"2301051\">it2301.164</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eDisposition.21",
+    "title": "Type of Destination",
+    "nemsisElement": "eDisposition.21",
+    "definition": "The type of destination the patient was delivered or transferred to.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903003",
+    "values": [
+      {
+        "code": "4221901",
+        "description": "Federally Qualified Health Center",
+        "nemsisCode": "4221007"
+      },
+      {
+        "code": "4221902",
+        "description": "Qualified Health Care Partner",
+        "nemsisCode": "4221013"
+      },
+      {
+        "code": "4221903",
+        "description": "Rural Health Clinic",
+        "nemsisCode": "4221007"
+      },
+      {
+        "code": "it4221.100",
+        "description": "Hospice",
+        "nemsisCode": "4221013"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eDisposition.21\">Type of Destination</seCustomConfiguration.01><seCustomConfiguration.02>The type of destination the patient was delivered or transferred to.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Federally Qualified Health Center\" nemsisCode=\"4221007\">4221901</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Qualified Health Care Partner\" nemsisCode=\"4221013\">4221902</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Rural Health Clinic\" nemsisCode=\"4221007\">4221903</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Hospice\" nemsisCode=\"4221013\">it4221.100</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.04",
+    "title": "Skin Assessment",
+    "nemsisElement": "eExam.04",
+    "definition": "The assessment findings associated with the patient's skin.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3504.100",
+        "description": "Abrasions",
+        "nemsisCode": "3504029"
+      },
+      {
+        "code": "it3504.122",
+        "description": "Pink",
+        "nemsisCode": "3504021"
+      },
+      {
+        "code": "it3504.146",
+        "description": "Cool",
+        "nemsisCode": "3504003"
+      },
+      {
+        "code": "it3504.148",
+        "description": "Meconium Stained",
+        "nemsisCode": "3504021"
+      },
+      {
+        "code": "it3504.149",
+        "description": "Petechial",
+        "nemsisCode": "3504029"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.04\">Skin Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's skin.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Abrasions\" nemsisCode=\"3504029\">it3504.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pink\" nemsisCode=\"3504021\">it3504.122</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Cool\" nemsisCode=\"3504003\">it3504.146</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Meconium Stained\" nemsisCode=\"3504021\">it3504.148</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Petechial\" nemsisCode=\"3504029\">it3504.149</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.05",
+    "title": "Head Assessment",
+    "nemsisElement": "eExam.05",
+    "definition": "The assessment findings associated with the patient's head.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3505.001",
+        "description": "Rash",
+        "nemsisCode": "3505031"
+      },
+      {
+        "code": "it3505.008",
+        "description": "Cephalohematoma",
+        "nemsisCode": "3505007"
+      },
+      {
+        "code": "it3505.009",
+        "description": "Microcephalic",
+        "nemsisCode": "3505019"
+      },
+      {
+        "code": "it3505.010",
+        "description": "Caput Succedaneum",
+        "nemsisCode": "3505005"
+      },
+      {
+        "code": "it3505.011",
+        "description": "Macrocephalic",
+        "nemsisCode": "3505019"
+      },
+      {
+        "code": "it3505.014",
+        "description": "Molded",
+        "nemsisCode": "3505033"
+      },
+      {
+        "code": "it3505.015",
+        "description": "Ears - Normal Shape/Position",
+        "nemsisCode": "3505033"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.05\">Head Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's head.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Rash\" nemsisCode=\"3505031\">it3505.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Cephalohematoma\" nemsisCode=\"3505007\">it3505.008</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Microcephalic\" nemsisCode=\"3505019\">it3505.009</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Caput Succedaneum\" nemsisCode=\"3505005\">it3505.010</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Macrocephalic\" nemsisCode=\"3505019\">it3505.011</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Molded\" nemsisCode=\"3505033\">it3505.014</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Ears - Normal Shape/Position\" nemsisCode=\"3505033\">it3505.015</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.06",
+    "title": "Face Assessment",
+    "nemsisElement": "eExam.06",
+    "definition": "The assessment findings associated with the patient's face.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "eExam.06.103",
+        "description": "Cleft Lip",
+        "nemsisCode": "3506021"
+      },
+      {
+        "code": "eExam.06.104",
+        "description": "Nares - Patent",
+        "nemsisCode": "3506035"
+      },
+      {
+        "code": "eExam.06.105",
+        "description": "Nare - Obstructed",
+        "nemsisCode": "3506035"
+      },
+      {
+        "code": "eExam.06.106",
+        "description": "Cleft Palate",
+        "nemsisCode": "3506021"
+      },
+      {
+        "code": "eExam.06.107",
+        "description": "Mouth - Mucous Membranes Moist",
+        "nemsisCode": "3506035"
+      },
+      {
+        "code": "eExam.06.108",
+        "description": "Mouth - Mucous Membranes Pink",
+        "nemsisCode": "3506035"
+      },
+      {
+        "code": "eExam.06.109",
+        "description": "Mouth - Symmetric",
+        "nemsisCode": "3506035"
+      },
+      {
+        "code": "eExam.06.110",
+        "description": "Airway Patent",
+        "nemsisCode": "3506035"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.06\">Face Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's face.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Cleft Lip\" nemsisCode=\"3506021\">eExam.06.103</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Nares - Patent\" nemsisCode=\"3506035\">eExam.06.104</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Nare - Obstructed\" nemsisCode=\"3506035\">eExam.06.105</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Cleft Palate\" nemsisCode=\"3506021\">eExam.06.106</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Mouth - Mucous Membranes Moist\" nemsisCode=\"3506035\">eExam.06.107</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Mouth - Mucous Membranes Pink\" nemsisCode=\"3506035\">eExam.06.108</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Mouth - Symmetric\" nemsisCode=\"3506035\">eExam.06.109</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Airway Patent\" nemsisCode=\"3506035\">eExam.06.110</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.07",
+    "title": "Neck Assessment",
+    "nemsisElement": "eExam.07",
+    "definition": "The assessment findings associated with the patient's neck.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3507.001",
+        "description": "Rash",
+        "nemsisCode": "3507057"
+      },
+      {
+        "code": "it3507.002",
+        "description": "Stiffness",
+        "nemsisCode": "3507033"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.07\">Neck Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's neck.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Rash\" nemsisCode=\"3507057\">it3507.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Stiffness\" nemsisCode=\"3507033\">it3507.002</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.09",
+    "title": "Heart Assessment",
+    "nemsisElement": "eExam.09",
+    "definition": "The assessment findings associated with the patient's heart.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3509.001",
+        "description": "Absent",
+        "nemsisCode": "3509003"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.09\">Heart Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's heart.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Absent\" nemsisCode=\"3509003\">it3509.001</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.11",
+    "title": "Abdomen Assessment",
+    "nemsisElement": "eExam.11",
+    "definition": "The assessment findings associated with the patient's abdomen.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3511.001",
+        "description": "Rash",
+        "nemsisCode": "3511001"
+      },
+      {
+        "code": "it3511.002",
+        "description": "Umbilical Cord - Clamped",
+        "nemsisCode": "3511005"
+      },
+      {
+        "code": "it3511.003",
+        "description": "Umbilical - Cannulated",
+        "nemsisCode": "3511005"
+      },
+      {
+        "code": "it3511.007",
+        "description": "G-Tube / J-Tube",
+        "nemsisCode": "3511023"
+      },
+      {
+        "code": "it3511.008",
+        "description": "Ostomy",
+        "nemsisCode": "3511061"
+      },
+      {
+        "code": "it3511.009",
+        "description": "Ascites",
+        "nemsisCode": "3511021"
+      },
+      {
+        "code": "it3511.013",
+        "description": "Soft",
+        "nemsisCode": "3511037"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.11\">Abdomen Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's abdomen.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Rash\" nemsisCode=\"3511001\">it3511.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Umbilical Cord - Clamped\" nemsisCode=\"3511005\">it3511.002</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Umbilical - Cannulated\" nemsisCode=\"3511005\">it3511.003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"G-Tube / J-Tube\" nemsisCode=\"3511023\">it3511.007</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Ostomy\" nemsisCode=\"3511061\">it3511.008</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Ascites\" nemsisCode=\"3511021\">it3511.009</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Soft\" nemsisCode=\"3511037\">it3511.013</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.12",
+    "title": "Pelvis/Genitourinary Assessment",
+    "nemsisElement": "eExam.12",
+    "definition": "The assessment findings associated with the patient's pelvis/genitourinary.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3512.110",
+        "description": "Discharge",
+        "nemsisCode": "3512049"
+      },
+      {
+        "code": "it3512.116",
+        "description": "Rash",
+        "nemsisCode": "3512063"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.12\">Pelvis/Genitourinary Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's pelvis/genitourinary.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Discharge\" nemsisCode=\"3512049\">it3512.110</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Rash\" nemsisCode=\"3512063\">it3512.116</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.16",
+    "title": "Extremities Assessment",
+    "nemsisElement": "eExam.16",
+    "definition": "The assessment findings associated with the patient's extremities.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3516.001",
+        "description": "Cold Extremity",
+        "nemsisCode": "3516059"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.16\">Extremities Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings associated with the patient's extremities.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Cold Extremity\" nemsisCode=\"3516059\">it3516.001</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eExam.20",
+    "title": "Neurological Assessment",
+    "nemsisElement": "eExam.20",
+    "definition": "The assessment findings of the patient's neurological examination.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it3520.001",
+        "description": "Postictal",
+        "nemsisCode": "3520026"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eExam.20\">Neurological Assessment</seCustomConfiguration.01><seCustomConfiguration.02>The assessment findings of the patient's neurological examination.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Postictal\" nemsisCode=\"3520026\">it3520.001</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eHistory.05",
+    "title": "Advance Directives",
+    "nemsisElement": "eHistory.05",
+    "definition": "The presence of a valid DNR form, living will, or document directing end of life or healthcare treatment decisions.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903005",
+    "values": [
+      {
+        "code": "it3105.102",
+        "description": "Physician Ordered Life Sustaining Treatment",
+        "nemsisCode": "3105009"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eHistory.05\">Advance Directives</seCustomConfiguration.01><seCustomConfiguration.02>The presence of a valid DNR form, living will, or document directing end of life or healthcare treatment decisions.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903005</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Physician Ordered Life Sustaining Treatment\" nemsisCode=\"3105009\">it3105.102</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eHistory.06",
+    "title": "Medication Allergies",
+    "nemsisElement": "eHistory.06",
+    "definition": "The list of medication allergies is based on RxNorm (RXCUI) Codes. In addition, a specific list of ICD-10 CM codes can be used for medication groups.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itICD.022",
+        "description": "Allergy status to ACE Inhibitors",
+        "nemsisCode": "Z88.8"
+      },
+      {
+        "code": "itICD.023",
+        "description": "Allergy status to NSAIDS (Nonsteroidal Antiinflammatory Drugs)",
+        "nemsisCode": "Z88.8"
+      },
+      {
+        "code": "itICD.042",
+        "description": "IV Contrast Dye",
+        "nemsisCode": "Z88.9"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eHistory.06\">Medication Allergies</seCustomConfiguration.01><seCustomConfiguration.02>The list of medication allergies is based on RxNorm (RXCUI) Codes. In addition, a specific list of ICD-10 CM codes can be used for medication groups.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Allergy status to ACE Inhibitors\" nemsisCode=\"Z88.8\">itICD.022</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Allergy status to NSAIDS (Nonsteroidal Antiinflammatory Drugs)\" nemsisCode=\"Z88.8\">itICD.023</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"IV Contrast Dye\" nemsisCode=\"Z88.9\">itICD.042</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eHistory.901",
+    "title": "Recent Travel",
+    "definition": "Prior to symptom onset, did the patient travel outside their community? The time frame prior to symptom onset and the term \"community\" are defined by state or local jurisdictions.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "9922001",
+        "description": "No"
+      },
+      {
+        "code": "9922003",
+        "description": "Unknown"
+      },
+      {
+        "code": "9922005",
+        "description": "Yes"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Recent Travel</seCustomConfiguration.01><seCustomConfiguration.02>Prior to symptom onset, did the patient travel outside their community? The time frame prior to symptom onset and the term \"community\" are defined by state or local jurisdictions.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"No\">9922001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Unknown\">9922003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Yes\">9922005</seCustomConfiguration.06><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eHistory.902",
+    "title": "Travel Location",
+    "definition": "Document all places/locations the patient has traveled outside their community prior to symptom onset. The time frame prior to symptom onset and the term \"community\" are defined by state or local jurisdictions.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Travel Location</seCustomConfiguration.01><seCustomConfiguration.02>Document all places/locations the patient has traveled outside their community prior to symptom onset. The time frame prior to symptom onset and the term \"community\" are defined by state or local jurisdictions.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eHistory.903",
+    "title": "Recent Exposure to Infectious Disease",
+    "definition": "Prior to symptom onset, has the patient had close contact with someone with similar symptoms or a confirmed diagnosis of the illness for which you are screening? The time frame prior to symptom onset is defined by state or local jurisdictions.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "9922001",
+        "description": "No"
+      },
+      {
+        "code": "9922003",
+        "description": "Unknown"
+      },
+      {
+        "code": "9922005",
+        "description": "Yes"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Recent Exposure to Infectious Disease</seCustomConfiguration.01><seCustomConfiguration.02>Prior to symptom onset, has the patient had close contact with someone with similar symptoms or a confirmed diagnosis of the illness for which you are screening? The time frame prior to symptom onset is defined by state or local jurisdictions.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"No\">9922001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Unknown\">9922003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Yes\">9922005</seCustomConfiguration.06><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eHistory.904",
+    "title": "Recent International Travel",
+    "definition": "Document all the countries (outside the US) the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type ANSICountryCode.",
+    "dataType": "9902007",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Recent International Travel</seCustomConfiguration.01><seCustomConfiguration.02>Document all the countries (outside the US) the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type ANSICountryCode.</seCustomConfiguration.02><seCustomConfiguration.03>9902007</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eHistory.905",
+    "title": "Recent State Travel",
+    "definition": "Document all the states the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type ANSIStateCode.",
+    "dataType": "9902007",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Recent State Travel</seCustomConfiguration.01><seCustomConfiguration.02>Document all the states the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type ANSIStateCode.</seCustomConfiguration.02><seCustomConfiguration.03>9902007</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eHistory.906",
+    "title": "Recent City Travel",
+    "definition": "Document all the cities the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type CityGnisCode.",
+    "dataType": "9902007",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01>Recent City Travel</seCustomConfiguration.01><seCustomConfiguration.02>Document all the cities the patient has traveled to prior to symptom onset. The time frame \"prior to symptom onset\" is defined by state or local jurisdictions. Use NEMSIS data type CityGnisCode.</seCustomConfiguration.02><seCustomConfiguration.03>9902007</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eMedications.10",
+    "title": "Role/Type of Person Administering Medication",
+    "nemsisElement": "eMedications.10",
+    "definition": "The type (level) of EMS or Healthcare Professional Administering the Medication. For medications administered prior to EMS arrival, this may be a non-EMS healthcare professional.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903003",
+    "values": [
+      {
+        "code": "it9905.181",
+        "description": "CT",
+        "nemsisCode": "9905007"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.10\">Role/Type of Person Administering Medication</seCustomConfiguration.01><seCustomConfiguration.02>The type (level) of EMS or Healthcare Professional Administering the Medication. For medications administered prior to EMS arrival, this may be a non-EMS healthcare professional.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"CT\" nemsisCode=\"9905007\">it9905.181</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eMedications.905",
+    "title": "Blood Product Unit Number",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The Unit Number or Donation Identification Number (DIN) of the blood being transfused. It is a federally required unique identifier that allows hospitals and blood banks to know exactly where a blood donation came from. It should be exactly 13 characters.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Blood Product Unit Number</seCustomConfiguration.01><seCustomConfiguration.02>The Unit Number or Donation Identification Number (DIN) of the blood being transfused. It is a federally required unique identifier that allows hospitals and blood banks to know exactly where a blood donation came from. It should be exactly 13 characters.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "eMedications.906",
+    "title": "Blood Donor Type (ABO)",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The blood type of the blood being transfused.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "37906001",
+        "description": "A"
+      },
+      {
+        "code": "37906003",
+        "description": "B"
+      },
+      {
+        "code": "37906005",
+        "description": "AB"
+      },
+      {
+        "code": "37906007",
+        "description": "O"
+      }
+    ],
+    "acceptedNV": [
+      "7701001",
+      "7701003",
+      "7701005"
+    ],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Blood Donor Type (ABO)</seCustomConfiguration.01><seCustomConfiguration.02>The blood type of the blood being transfused.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"A\">37906001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"B\">37906003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"AB\">37906005</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"O\">37906007</seCustomConfiguration.06><seCustomConfiguration.07>7701001</seCustomConfiguration.07><seCustomConfiguration.07>7701003</seCustomConfiguration.07><seCustomConfiguration.07>7701005</seCustomConfiguration.07>"
+  },
+  {
+    "id": "eMedications.907",
+    "title": "Blood Donor Rh Factor",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The Rh Factor of the blood being transfused.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "37907001",
+        "description": "Negative"
+      },
+      {
+        "code": "37907003",
+        "description": "Positive"
+      }
+    ],
+    "acceptedNV": [
+      "7701001",
+      "7701003",
+      "7701005"
+    ],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Blood Donor Rh Factor</seCustomConfiguration.01><seCustomConfiguration.02>The Rh Factor of the blood being transfused.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Negative\">37907001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Positive\">37907003</seCustomConfiguration.06><seCustomConfiguration.07>7701001</seCustomConfiguration.07><seCustomConfiguration.07>7701003</seCustomConfiguration.07><seCustomConfiguration.07>7701005</seCustomConfiguration.07>"
+  },
+  {
+    "id": "eMedications.908",
+    "title": "Date/Time Medication Stopped",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The date/time the medication administration was stopped.",
+    "dataType": "9902003",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [
+      "7701001",
+      "7701003",
+      "7701005"
+    ],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Date/Time Medication Stopped</seCustomConfiguration.01><seCustomConfiguration.02>The date/time the medication administration was stopped.</seCustomConfiguration.02><seCustomConfiguration.03>9902003</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.07>7701001</seCustomConfiguration.07><seCustomConfiguration.07>7701003</seCustomConfiguration.07><seCustomConfiguration.07>7701005</seCustomConfiguration.07>"
+  },
+  {
+    "id": "eMedications.909",
+    "title": "Blood Facility ID Number (FIN)",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The code assigned by ICCBBA that identifies the blood collection facility that supplied the blood being transfused. It should be exactly 5 characters.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Blood Facility ID Number (FIN)</seCustomConfiguration.01><seCustomConfiguration.02>The code assigned by ICCBBA that identifies the blood collection facility that supplied the blood being transfused. It should be exactly 5 characters.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "eMedications.910",
+    "title": "Medication Status at Patient Transfer of Care",
+    "nemsisElement": "eMedications.MedicationGroup",
+    "definition": "The status of the medication administration at the time of patient transfer of care.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "37910001",
+        "description": "Administration Ongiong at Patient Transfer of Care"
+      },
+      {
+        "code": "37910003",
+        "description": "Administration Completed"
+      },
+      {
+        "code": "37910005",
+        "description": "Discontinued Due to Complication or Adverse Reaction"
+      },
+      {
+        "code": "37910007",
+        "description": "Discontinued Due to Equipment Malfunction"
+      },
+      {
+        "code": "37910009",
+        "description": "Discontinued Due to Patient Refusal"
+      },
+      {
+        "code": "37910011",
+        "description": "Discontinued Due to Patient Death"
+      },
+      {
+        "code": "37910013",
+        "description": "Discontinued for Other Reason(s) Not Listed"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eMedications.MedicationGroup\">Medication Status at Patient Transfer of Care</seCustomConfiguration.01><seCustomConfiguration.02>The status of the medication administration at the time of patient transfer of care.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Administration Ongiong at Patient Transfer of Care\">37910001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Administration Completed\">37910003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Discontinued Due to Complication or Adverse Reaction\">37910005</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Discontinued Due to Equipment Malfunction\">37910007</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Discontinued Due to Patient Refusal\">37910009</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Discontinued Due to Patient Death\">37910011</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Discontinued for Other Reason(s) Not Listed\">37910013</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eOutcome.03",
+    "title": "External Report ID/Number Type",
+    "nemsisElement": "eOutcome.03",
+    "definition": "The Type of External Report or Record associated with the Report/ID Number.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "it4303.001",
+        "description": "Medical Record Number",
+        "nemsisCode": "4303011"
+      },
+      {
+        "code": "it4303.003",
+        "description": "AHA Patient Identifier",
+        "nemsisCode": "4303011"
+      },
+      {
+        "code": "it4303.004",
+        "description": "Armband Number",
+        "nemsisCode": "4303015"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eOutcome.03\">External Report ID/Number Type</seCustomConfiguration.01><seCustomConfiguration.02>The Type of External Report or Record associated with the Report/ID Number.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Medical Record Number\" nemsisCode=\"4303011\">it4303.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"AHA Patient Identifier\" nemsisCode=\"4303011\">it4303.003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Armband Number\" nemsisCode=\"4303015\">it4303.004</seCustomConfiguration.06>"
+  },
+  {
+    "id": "ePatient.14",
+    "title": "Race",
+    "nemsisElement": "ePatient.14",
+    "definition": "The patient's race as defined by the OMB (US Office of Management and Budget).",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903003",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [
+      "8801019",
+      "8801021",
+      "8801023"
+    ],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"ePatient.14\">Race</seCustomConfiguration.01><seCustomConfiguration.02>The patient's race as defined by the OMB (US Office of Management and Budget).</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.08>8801019</seCustomConfiguration.08><seCustomConfiguration.08>8801021</seCustomConfiguration.08><seCustomConfiguration.08>8801023</seCustomConfiguration.08>"
+  },
+  {
+    "id": "eProcedures.10",
+    "title": "Role/Type of Person Performing the Procedure",
+    "nemsisElement": "eProcedures.10",
+    "definition": "The type (level) of EMS or Healthcare Professional performing the procedure. For procedures performed prior to EMS arrival, this may be a non-EMS healthcare professional.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903003",
+    "values": [
+      {
+        "code": "it9905.192",
+        "description": "Cardiac Technician",
+        "nemsisCode": "9905019"
+      },
+      {
+        "code": "it9905.248",
+        "description": "First Responder",
+        "nemsisCode": "9905003"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eProcedures.10\">Role/Type of Person Performing the Procedure</seCustomConfiguration.01><seCustomConfiguration.02>The type (level) of EMS or Healthcare Professional performing the procedure. For procedures performed prior to EMS arrival, this may be a non-EMS healthcare professional.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Cardiac Technician\" nemsisCode=\"9905019\">it9905.192</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"First Responder\" nemsisCode=\"9905003\">it9905.248</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eProtocols.01",
+    "title": "Protocols Used",
+    "nemsisElement": "eProtocols.01",
+    "definition": "The protocol used by EMS personnel to direct the clinical care of the patient.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903003",
+    "values": [
+      {
+        "code": "it9914.119",
+        "description": "General-Management of Patient in Police Custody",
+        "nemsisCode": "9914185"
+      },
+      {
+        "code": "it9914.120",
+        "description": "General-Communications Failure",
+        "nemsisCode": "9914177"
+      },
+      {
+        "code": "it9914.121",
+        "description": "General-Pediatric Transportation",
+        "nemsisCode": "9914063"
+      },
+      {
+        "code": "it9914.122",
+        "description": "Medical-Alcohol Related Emergency",
+        "nemsisCode": "9914165"
+      },
+      {
+        "code": "it9914.123",
+        "description": "Medical-Pneumonia",
+        "nemsisCode": "9914165"
+      },
+      {
+        "code": "it9914.124",
+        "description": "Exposure-Hydrogen Fluoride/Hydrofluoric Acid",
+        "nemsisCode": "9914033"
+      },
+      {
+        "code": "it9914.125",
+        "description": "Exposure-Hydrogen Sulfide",
+        "nemsisCode": "9914033"
+      },
+      {
+        "code": "it9914.126",
+        "description": "Exposure-Methemoglobin Forming Compound",
+        "nemsisCode": "9914165"
+      },
+      {
+        "code": "it9914.127",
+        "description": "OB/GYN-Prolapsed Umbilical Cord",
+        "nemsisCode": "9914161"
+      },
+      {
+        "code": "it9914.128",
+        "description": "General-Response to Domestic Violence",
+        "nemsisCode": "9914075"
+      },
+      {
+        "code": "it9914.163",
+        "description": "Field Triage and Bypass",
+        "nemsisCode": "9914165"
+      },
+      {
+        "code": "it9914.164",
+        "description": "Stroke Destination Determination",
+        "nemsisCode": "9914165"
+      },
+      {
+        "code": "it9914.181",
+        "nemsisCode": "9914181"
+      },
+      {
+        "code": "it9914.346",
+        "description": "Pandemic",
+        "nemsisCode": "9914165"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eProtocols.01\">Protocols Used</seCustomConfiguration.01><seCustomConfiguration.02>The protocol used by EMS personnel to direct the clinical care of the patient.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"General-Management of Patient in Police Custody\" nemsisCode=\"9914185\">it9914.119</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"General-Communications Failure\" nemsisCode=\"9914177\">it9914.120</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"General-Pediatric Transportation\" nemsisCode=\"9914063\">it9914.121</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Medical-Alcohol Related Emergency\" nemsisCode=\"9914165\">it9914.122</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Medical-Pneumonia\" nemsisCode=\"9914165\">it9914.123</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Exposure-Hydrogen Fluoride/Hydrofluoric Acid\" nemsisCode=\"9914033\">it9914.124</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Exposure-Hydrogen Sulfide\" nemsisCode=\"9914033\">it9914.125</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Exposure-Methemoglobin Forming Compound\" nemsisCode=\"9914165\">it9914.126</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"OB/GYN-Prolapsed Umbilical Cord\" nemsisCode=\"9914161\">it9914.127</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"General-Response to Domestic Violence\" nemsisCode=\"9914075\">it9914.128</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Field Triage and Bypass\" nemsisCode=\"9914165\">it9914.163</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Stroke Destination Determination\" nemsisCode=\"9914165\">it9914.164</seCustomConfiguration.06><seCustomConfiguration.06 nemsisCode=\"9914181\">it9914.181</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pandemic\" nemsisCode=\"9914165\">it9914.346</seCustomConfiguration.06>"
+  },
+  {
+    "id": "et3Disposition.01",
+    "title": "ET3 Alternative Disposition Offer and Result",
+    "definition": "An indication of whether EMS offered an ET3 alternative disposition to the patient and whether the patient accepted the alternative. If the patient refused one alternative but accepted another, record that the patient accepted.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "et3Disposition.01.01",
+        "description": "Alternative Disposition Not Offered"
+      },
+      {
+        "code": "et3Disposition.01.02",
+        "description": "Alternative Disposition Offered, Accepted by Patient"
+      },
+      {
+        "code": "et3Disposition.01.03",
+        "description": "Alternative Disposition Offered, Refused by Patient"
+      }
+    ],
+    "acceptedNV": [
+      "7701001"
+    ],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>ET3 Alternative Disposition Offer and Result</seCustomConfiguration.01><seCustomConfiguration.02>An indication of whether EMS offered an ET3 alternative disposition to the patient and whether the patient accepted the alternative. If the patient refused one alternative but accepted another, record that the patient accepted.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Alternative Disposition Not Offered\">et3Disposition.01.01</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Alternative Disposition Offered, Accepted by Patient\">et3Disposition.01.02</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Alternative Disposition Offered, Refused by Patient\">et3Disposition.01.03</seCustomConfiguration.06><seCustomConfiguration.07>7701001</seCustomConfiguration.07>"
+  },
+  {
+    "id": "eVitals.28",
+    "title": "Pain Scale Type",
+    "nemsisElement": "eVitals.28",
+    "definition": "The type of pain scale used.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903005",
+    "values": [
+      {
+        "code": "it3328.102",
+        "description": "PIPP (Premature Infant Pain Profile)",
+        "nemsisCode": "3328005"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eVitals.28\">Pain Scale Type</seCustomConfiguration.01><seCustomConfiguration.02>The type of pain scale used.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903005</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"PIPP (Premature Infant Pain Profile)\" nemsisCode=\"3328005\">it3328.102</seCustomConfiguration.06>"
+  },
+  {
+    "id": "eVitals.30",
+    "title": "Stroke Scale Type",
+    "nemsisElement": "eVitals.30",
+    "definition": "The type of stroke scale used.",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903003",
+    "values": [
+      {
+        "code": "it3330.104",
+        "description": "BEFAST (Balance, Eyes, Face, Arms, Speech, Time)",
+        "nemsisCode": "3330011"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eVitals.30\">Stroke Scale Type</seCustomConfiguration.01><seCustomConfiguration.02>The type of stroke scale used.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903003</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"BEFAST (Balance, Eyes, Face, Arms, Speech, Time)\" nemsisCode=\"3330011\">it3330.104</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itArrest.003",
+    "title": "Date of First Defib Shock",
+    "definition": "Date of First Defib Shock",
+    "dataType": "9902003",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Date of First Defib Shock</seCustomConfiguration.01><seCustomConfiguration.02>Date of First Defib Shock</seCustomConfiguration.02><seCustomConfiguration.03>9902003</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itArrest.009",
+    "title": "ROSC Time",
+    "definition": "ROSC Time",
+    "dataType": "9902003",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>ROSC Time</seCustomConfiguration.01><seCustomConfiguration.02>ROSC Time</seCustomConfiguration.02><seCustomConfiguration.03>9902003</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itArrest.011",
+    "title": "Cardiac Arrest Etiology - Other",
+    "definition": "Cardiac Arrest Etiology - Other",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Cardiac Arrest Etiology - Other</seCustomConfiguration.01><seCustomConfiguration.02>Cardiac Arrest Etiology - Other</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itArrest.012",
+    "title": "Sustained ROSC (20 consecutive minutes)",
+    "definition": "Sustained ROSC (20 consecutive minutes)",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itArrest.012.100",
+        "description": "No"
+      },
+      {
+        "code": "itArrest.012.101",
+        "description": "Yes, pulse at end of EMS care (or ED arrival)"
+      },
+      {
+        "code": "itArrest.012.102",
+        "description": "Yes, but pulseless at end of EMS care (or ED arrival)"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Sustained ROSC (20 consecutive minutes)</seCustomConfiguration.01><seCustomConfiguration.02>Sustained ROSC (20 consecutive minutes)</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"No\">itArrest.012.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Yes, pulse at end of EMS care (or ED arrival)\">itArrest.012.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Yes, but pulseless at end of EMS care (or ED arrival)\">itArrest.012.102</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itArrest.014",
+    "title": "Resuscitation Attempted by 911 Responder",
+    "definition": "Resuscitation Attempted by 911 Responder",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itArrest.014.100",
+        "description": "Yes"
+      },
+      {
+        "code": "itArrest.014.101",
+        "description": "No"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Resuscitation Attempted by 911 Responder</seCustomConfiguration.01><seCustomConfiguration.02>Resuscitation Attempted by 911 Responder</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Yes\">itArrest.014.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"No\">itArrest.014.101</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itArrest.108",
+    "title": "Who Used AED Prior to EMS Arrival",
+    "definition": "Documentation of who used the AED prior to this EMS unit's arrival.",
+    "dataType": "9902009",
+    "recurrence": "9923003",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itArrest.108.101",
+        "description": "Family Member"
+      },
+      {
+        "code": "itArrest.108.102",
+        "description": "First Responder (Fire, Law, EMS)"
+      },
+      {
+        "code": "itArrest.108.103",
+        "description": "Healthcare Professional (Non-EMS)"
+      },
+      {
+        "code": "itArrest.108.104",
+        "description": "Lay Person (Non-Family)"
+      },
+      {
+        "code": "itArrest.108.105",
+        "description": "Other EMS Professional (not part of dispatched response)"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Who Used AED Prior to EMS Arrival</seCustomConfiguration.01><seCustomConfiguration.02>Documentation of who used the AED prior to this EMS unit's arrival.</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923003</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Family Member\">itArrest.108.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"First Responder (Fire, Law, EMS)\">itArrest.108.102</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Healthcare Professional (Non-EMS)\">itArrest.108.103</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Lay Person (Non-Family)\">itArrest.108.104</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Other EMS Professional (not part of dispatched response)\">itArrest.108.105</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itExam.071",
+    "title": "Date Returned To United States",
+    "definition": "Date Returned To United States",
+    "dataType": "9902003",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Date Returned To United States</seCustomConfiguration.01><seCustomConfiguration.02>Date Returned To United States</seCustomConfiguration.02><seCustomConfiguration.03>9902003</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itExam.072",
+    "title": "Date Left United States",
+    "definition": "Date Left United States",
+    "dataType": "9902003",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Date Left United States</seCustomConfiguration.01><seCustomConfiguration.02>Date Left United States</seCustomConfiguration.02><seCustomConfiguration.03>9902003</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itExam.088",
+    "title": "Possible Stroke Overall",
+    "definition": "Possible Stroke Overall",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itExam.088.100",
+        "description": "Yes"
+      },
+      {
+        "code": "itExam.088.101",
+        "description": "No"
+      },
+      {
+        "code": "itExam.088.102",
+        "description": "Unknown"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Possible Stroke Overall</seCustomConfiguration.01><seCustomConfiguration.02>Possible Stroke Overall</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Yes\">itExam.088.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"No\">itExam.088.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Unknown\">itExam.088.102</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itHistory.005",
+    "title": "Patient's Primary Practitioner Phone Number",
+    "nemsisElement": "eHistory.PractitionerGroup",
+    "definition": "Patient's Primary Practitioner Phone Number",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eHistory.PractitionerGroup\">Patient's Primary Practitioner Phone Number</seCustomConfiguration.01><seCustomConfiguration.02>Patient's Primary Practitioner Phone Number</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itHistory.011",
+    "title": "Other Past Medical History",
+    "definition": "Other Past Medical History",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Other Past Medical History</seCustomConfiguration.01><seCustomConfiguration.02>Other Past Medical History</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  },
+  {
+    "id": "itHistory.033",
+    "title": "Patient's Practitioner Type",
+    "nemsisElement": "eHistory.PractitionerGroup",
+    "definition": "Patient's Practitioner Type",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itHistory.033.100",
+        "description": "Acute Rehabilitation Medicine"
+      },
+      {
+        "code": "itHistory.033.101",
+        "description": "Anesthesia"
+      },
+      {
+        "code": "itHistory.033.102",
+        "description": "Bariatric"
+      },
+      {
+        "code": "itHistory.033.103",
+        "description": "Burn"
+      },
+      {
+        "code": "itHistory.033.104",
+        "description": "Cardiology"
+      },
+      {
+        "code": "itHistory.033.105",
+        "description": "Cardiothoracic Surgery"
+      },
+      {
+        "code": "itHistory.033.106",
+        "description": "Case Manager"
+      },
+      {
+        "code": "itHistory.033.107",
+        "description": "Chemical Dependency"
+      },
+      {
+        "code": "itHistory.033.108",
+        "description": "Child Abuse Specialist"
+      },
+      {
+        "code": "itHistory.033.109",
+        "description": "Colo-Rectal"
+      },
+      {
+        "code": "itHistory.033.110",
+        "description": "Critical Care Medicine"
+      },
+      {
+        "code": "itHistory.033.111",
+        "description": "Critical Care Surgery"
+      },
+      {
+        "code": "itHistory.033.112",
+        "description": "Dentistry"
+      },
+      {
+        "code": "itHistory.033.113",
+        "description": "Dermatology"
+      },
+      {
+        "code": "itHistory.033.114",
+        "description": "Ear Nose Throat"
+      },
+      {
+        "code": "itHistory.033.115",
+        "description": "Electrophysiology"
+      },
+      {
+        "code": "itHistory.033.116",
+        "description": "Endocrinology"
+      },
+      {
+        "code": "itHistory.033.117",
+        "description": "Family Medicine"
+      },
+      {
+        "code": "itHistory.033.118",
+        "description": "Gastroenterology"
+      },
+      {
+        "code": "itHistory.033.119",
+        "description": "General Surgery"
+      },
+      {
+        "code": "itHistory.033.120",
+        "description": "Geriatric"
+      },
+      {
+        "code": "itHistory.033.121",
+        "description": "Gynecology"
+      },
+      {
+        "code": "itHistory.033.122",
+        "description": "Hand"
+      },
+      {
+        "code": "itHistory.033.123",
+        "description": "Hematology Oncology"
+      },
+      {
+        "code": "itHistory.033.124",
+        "description": "Hospitalist"
+      },
+      {
+        "code": "itHistory.033.125",
+        "description": "Infectious Disease"
+      },
+      {
+        "code": "itHistory.033.126",
+        "description": "Intensive Care"
+      },
+      {
+        "code": "itHistory.033.127",
+        "description": "Internal Medicine"
+      },
+      {
+        "code": "itHistory.033.128",
+        "description": "Interventional Radiology"
+      },
+      {
+        "code": "itHistory.033.129",
+        "description": "Kidney Transplant"
+      },
+      {
+        "code": "itHistory.033.130",
+        "description": "Liver"
+      },
+      {
+        "code": "itHistory.033.131",
+        "description": "Neonatal"
+      },
+      {
+        "code": "itHistory.033.132",
+        "description": "Nephrology"
+      },
+      {
+        "code": "itHistory.033.133",
+        "description": "Neurointensive Care"
+      },
+      {
+        "code": "itHistory.033.134",
+        "description": "Neurointerventional Radiology"
+      },
+      {
+        "code": "itHistory.033.135",
+        "description": "Neurology"
+      },
+      {
+        "code": "itHistory.033.136",
+        "description": "Neurosurgery"
+      },
+      {
+        "code": "itHistory.033.137",
+        "description": "Neurovascular"
+      },
+      {
+        "code": "itHistory.033.138",
+        "description": "Nutrition"
+      },
+      {
+        "code": "itHistory.033.139",
+        "description": "Obstetric"
+      },
+      {
+        "code": "itHistory.033.140",
+        "description": "Oculoplastic"
+      },
+      {
+        "code": "itHistory.033.141",
+        "description": "Occupational Therapy"
+      },
+      {
+        "code": "itHistory.033.142",
+        "description": "Oncology"
+      },
+      {
+        "code": "itHistory.033.143",
+        "description": "Ophthalmology"
+      },
+      {
+        "code": "itHistory.033.144",
+        "description": "Oral Maxillo Facial Surgery"
+      },
+      {
+        "code": "itHistory.033.145",
+        "description": "Orthopedic Surgeon"
+      },
+      {
+        "code": "itHistory.033.146",
+        "description": "Other Non-Surgeon"
+      },
+      {
+        "code": "itHistory.033.147",
+        "description": "Other Surgeon"
+      },
+      {
+        "code": "itHistory.033.148",
+        "description": "Otolaryngology"
+      },
+      {
+        "code": "itHistory.033.149",
+        "description": "Pain"
+      },
+      {
+        "code": "itHistory.033.150",
+        "description": "Palliative Care"
+      },
+      {
+        "code": "itHistory.033.151",
+        "description": "Pediatric"
+      },
+      {
+        "code": "itHistory.033.152",
+        "description": "Pediatric Cardiology"
+      },
+      {
+        "code": "itHistory.033.153",
+        "description": "Pediatric Critical Care Medicine"
+      },
+      {
+        "code": "itHistory.033.154",
+        "description": "Pediatric Dentistry"
+      },
+      {
+        "code": "itHistory.033.155",
+        "description": "Pediatric Gastroenterology"
+      },
+      {
+        "code": "itHistory.033.156",
+        "description": "Pediatric Hematology Oncology"
+      },
+      {
+        "code": "itHistory.033.157",
+        "description": "Pediatric Infectious Disease"
+      },
+      {
+        "code": "itHistory.033.158",
+        "description": "Pediatric Nephrology"
+      },
+      {
+        "code": "itHistory.033.159",
+        "description": "Pediatric Neurology"
+      },
+      {
+        "code": "itHistory.033.160",
+        "description": "Pediatric Orthopedic"
+      },
+      {
+        "code": "itHistory.033.161",
+        "description": "Pediatric Pulmonary"
+      },
+      {
+        "code": "itHistory.033.162",
+        "description": "Pediatric Surgery"
+      },
+      {
+        "code": "itHistory.033.163",
+        "description": "Physical Medicine &amp; Rehabilitation"
+      },
+      {
+        "code": "itHistory.033.164",
+        "description": "Physical Therapy"
+      },
+      {
+        "code": "itHistory.033.165",
+        "description": "Plastic Surgeon"
+      },
+      {
+        "code": "itHistory.033.166",
+        "description": "Podiatry"
+      },
+      {
+        "code": "itHistory.033.167",
+        "description": "Psychiatry"
+      },
+      {
+        "code": "itHistory.033.168",
+        "description": "Psychology"
+      },
+      {
+        "code": "itHistory.033.169",
+        "description": "Pulmonary"
+      },
+      {
+        "code": "itHistory.033.170",
+        "description": "Radiation Oncology"
+      },
+      {
+        "code": "itHistory.033.171",
+        "description": "Renal"
+      },
+      {
+        "code": "itHistory.033.172",
+        "description": "Rheumatology"
+      },
+      {
+        "code": "itHistory.033.173",
+        "description": "Speech Therapy"
+      },
+      {
+        "code": "itHistory.033.174",
+        "description": "Thoracic Surgeon"
+      },
+      {
+        "code": "itHistory.033.175",
+        "description": "Trauma Surgeon"
+      },
+      {
+        "code": "itHistory.033.176",
+        "description": "Urology"
+      },
+      {
+        "code": "itHistory.033.177",
+        "description": "Vascular Surgery"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eHistory.PractitionerGroup\">Patient's Practitioner Type</seCustomConfiguration.01><seCustomConfiguration.02>Patient's Practitioner Type</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Acute Rehabilitation Medicine\">itHistory.033.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Anesthesia\">itHistory.033.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Bariatric\">itHistory.033.102</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Burn\">itHistory.033.103</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Cardiology\">itHistory.033.104</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Cardiothoracic Surgery\">itHistory.033.105</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Case Manager\">itHistory.033.106</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Chemical Dependency\">itHistory.033.107</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Child Abuse Specialist\">itHistory.033.108</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Colo-Rectal\">itHistory.033.109</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Critical Care Medicine\">itHistory.033.110</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Critical Care Surgery\">itHistory.033.111</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Dentistry\">itHistory.033.112</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Dermatology\">itHistory.033.113</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Ear Nose Throat\">itHistory.033.114</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Electrophysiology\">itHistory.033.115</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Endocrinology\">itHistory.033.116</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Family Medicine\">itHistory.033.117</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Gastroenterology\">itHistory.033.118</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"General Surgery\">itHistory.033.119</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Geriatric\">itHistory.033.120</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Gynecology\">itHistory.033.121</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Hand\">itHistory.033.122</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Hematology Oncology\">itHistory.033.123</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Hospitalist\">itHistory.033.124</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Infectious Disease\">itHistory.033.125</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Intensive Care\">itHistory.033.126</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Internal Medicine\">itHistory.033.127</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Interventional Radiology\">itHistory.033.128</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Kidney Transplant\">itHistory.033.129</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Liver\">itHistory.033.130</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neonatal\">itHistory.033.131</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Nephrology\">itHistory.033.132</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neurointensive Care\">itHistory.033.133</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neurointerventional Radiology\">itHistory.033.134</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neurology\">itHistory.033.135</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neurosurgery\">itHistory.033.136</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Neurovascular\">itHistory.033.137</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Nutrition\">itHistory.033.138</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Obstetric\">itHistory.033.139</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Oculoplastic\">itHistory.033.140</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Occupational Therapy\">itHistory.033.141</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Oncology\">itHistory.033.142</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Ophthalmology\">itHistory.033.143</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Oral Maxillo Facial Surgery\">itHistory.033.144</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Orthopedic Surgeon\">itHistory.033.145</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Other Non-Surgeon\">itHistory.033.146</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Other Surgeon\">itHistory.033.147</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Otolaryngology\">itHistory.033.148</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pain\">itHistory.033.149</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Palliative Care\">itHistory.033.150</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric\">itHistory.033.151</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Cardiology\">itHistory.033.152</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Critical Care Medicine\">itHistory.033.153</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Dentistry\">itHistory.033.154</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Gastroenterology\">itHistory.033.155</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Hematology Oncology\">itHistory.033.156</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Infectious Disease\">itHistory.033.157</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Nephrology\">itHistory.033.158</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Neurology\">itHistory.033.159</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Orthopedic\">itHistory.033.160</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Pulmonary\">itHistory.033.161</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pediatric Surgery\">itHistory.033.162</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Physical Medicine &amp; Rehabilitation\">itHistory.033.163</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Physical Therapy\">itHistory.033.164</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Plastic Surgeon\">itHistory.033.165</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Podiatry\">itHistory.033.166</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Psychiatry\">itHistory.033.167</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Psychology\">itHistory.033.168</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Pulmonary\">itHistory.033.169</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Radiation Oncology\">itHistory.033.170</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Renal\">itHistory.033.171</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Rheumatology\">itHistory.033.172</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Speech Therapy\">itHistory.033.173</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Thoracic Surgeon\">itHistory.033.174</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Trauma Surgeon\">itHistory.033.175</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Urology\">itHistory.033.176</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Vascular Surgery\">itHistory.033.177</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.002",
+    "title": "Motor Vehicle Type",
+    "definition": "Motor Vehicle Type",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.002.001",
+        "description": "Aircraft"
+      },
+      {
+        "code": "itInjury.002.003",
+        "description": "Bus"
+      },
+      {
+        "code": "itInjury.002.004",
+        "description": "Car"
+      },
+      {
+        "code": "itInjury.002.005",
+        "description": "Motorcycle"
+      },
+      {
+        "code": "itInjury.002.006",
+        "description": "Semi"
+      },
+      {
+        "code": "itInjury.002.007",
+        "description": "Snowmobile"
+      },
+      {
+        "code": "itInjury.002.008",
+        "description": "SUV - Compact"
+      },
+      {
+        "code": "itInjury.002.009",
+        "description": "SUV - Fullsize"
+      },
+      {
+        "code": "itInjury.002.010",
+        "description": "SUV - Midsize"
+      },
+      {
+        "code": "itInjury.002.011",
+        "description": "Truck"
+      },
+      {
+        "code": "itInjury.002.012",
+        "description": "Van"
+      },
+      {
+        "code": "itInjury.002.013",
+        "description": "Watercraft"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Motor Vehicle Type</seCustomConfiguration.01><seCustomConfiguration.02>Motor Vehicle Type</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Aircraft\">itInjury.002.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Bus\">itInjury.002.003</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Car\">itInjury.002.004</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Motorcycle\">itInjury.002.005</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Semi\">itInjury.002.006</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Snowmobile\">itInjury.002.007</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"SUV - Compact\">itInjury.002.008</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"SUV - Fullsize\">itInjury.002.009</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"SUV - Midsize\">itInjury.002.010</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Truck\">itInjury.002.011</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Van\">itInjury.002.012</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Watercraft\">itInjury.002.013</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.003",
+    "title": "Number of Vehicles",
+    "definition": "Number of Vehicles",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.003.100",
+        "description": "Single"
+      },
+      {
+        "code": "itInjury.003.101",
+        "description": "Multiple"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Number of Vehicles</seCustomConfiguration.01><seCustomConfiguration.02>Number of Vehicles</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Single\">itInjury.003.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Multiple\">itInjury.003.101</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.004",
+    "title": "Exterior Damage",
+    "definition": "Exterior Damage",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.004.100",
+        "description": "Minor"
+      },
+      {
+        "code": "itInjury.004.101",
+        "description": "Moderate"
+      },
+      {
+        "code": "itInjury.004.102",
+        "description": "Major"
+      },
+      {
+        "code": "itInjury.004.103",
+        "description": "None"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Exterior Damage</seCustomConfiguration.01><seCustomConfiguration.02>Exterior Damage</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Minor\">itInjury.004.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Moderate\">itInjury.004.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Major\">itInjury.004.102</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"None\">itInjury.004.103</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.007",
+    "title": "Mechanism of Injury That Could Cause a Spinal Injury Including High Risk or Questionable Injur. . .",
+    "definition": "Mechanism of Injury That Could Cause a Spinal Injury Including High Risk or Questionable Injury Mechanisms",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.007.001",
+        "description": "Yes"
+      },
+      {
+        "code": "itInjury.007.002",
+        "description": "No"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Mechanism of Injury That Could Cause a Spinal Injury Including High Risk or Questionable Injur. . .</seCustomConfiguration.01><seCustomConfiguration.02>Mechanism of Injury That Could Cause a Spinal Injury Including High Risk or Questionable Injury Mechanisms</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Yes\">itInjury.007.001</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"No\">itInjury.007.002</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.011",
+    "title": "Was the Patient Ejected from the Vehicle?",
+    "definition": "Was the Patient Ejected from the Vehicle?",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.011.100",
+        "description": "Yes"
+      },
+      {
+        "code": "itInjury.011.101",
+        "description": "No"
+      },
+      {
+        "code": "itInjury.011.102",
+        "description": "Not Applicable"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Was the Patient Ejected from the Vehicle?</seCustomConfiguration.01><seCustomConfiguration.02>Was the Patient Ejected from the Vehicle?</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Yes\">itInjury.011.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"No\">itInjury.011.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Not Applicable\">itInjury.011.102</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itInjury.012",
+    "title": "Ejection Path",
+    "definition": "Ejection Path",
+    "dataType": "9902009",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [
+      {
+        "code": "itInjury.012.100",
+        "description": "Through Side Door Opening"
+      },
+      {
+        "code": "itInjury.012.101",
+        "description": "Through Side Window"
+      },
+      {
+        "code": "itInjury.012.102",
+        "description": "Through Windshield"
+      },
+      {
+        "code": "itInjury.012.103",
+        "description": "Through Back Window"
+      },
+      {
+        "code": "itInjury.012.104",
+        "description": "Through Back Door/Tailgate Opening"
+      },
+      {
+        "code": "itInjury.012.105",
+        "description": "Through Roof Opening (Sunroof, Convertible Top Down)"
+      },
+      {
+        "code": "itInjury.012.106",
+        "description": "Through Roof (Convertible Top Up)"
+      },
+      {
+        "code": "itInjury.012.107",
+        "description": "Other Path (Back of Pickup Truck)"
+      },
+      {
+        "code": "itInjury.012.108",
+        "description": "Not Applicable"
+      },
+      {
+        "code": "itInjury.012.109",
+        "description": "Not Recorded"
+      }
+    ],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01>Ejection Path</seCustomConfiguration.01><seCustomConfiguration.02>Ejection Path</seCustomConfiguration.02><seCustomConfiguration.03>9902009</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05><seCustomConfiguration.06 customValueDescription=\"Through Side Door Opening\">itInjury.012.100</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Side Window\">itInjury.012.101</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Windshield\">itInjury.012.102</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Back Window\">itInjury.012.103</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Back Door/Tailgate Opening\">itInjury.012.104</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Roof Opening (Sunroof, Convertible Top Down)\">itInjury.012.105</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Through Roof (Convertible Top Up)\">itInjury.012.106</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Other Path (Back of Pickup Truck)\">itInjury.012.107</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Not Applicable\">itInjury.012.108</seCustomConfiguration.06><seCustomConfiguration.06 customValueDescription=\"Not Recorded\">itInjury.012.109</seCustomConfiguration.06>"
+  },
+  {
+    "id": "itVitals.096",
+    "title": "FAST-ED Stroke Scale Severity Score",
+    "nemsisElement": "eVitals.VitalGroup",
+    "definition": "itVitals.096",
+    "dataType": "9902005",
+    "recurrence": "9923001",
+    "usage": "9903007",
+    "values": [],
+    "acceptedNV": [],
+    "acceptedPN": [],
+    "innerXml": "<seCustomConfiguration.01 nemsisElement=\"eVitals.VitalGroup\">FAST-ED Stroke Scale Severity Score</seCustomConfiguration.01><seCustomConfiguration.02>itVitals.096</seCustomConfiguration.02><seCustomConfiguration.03>9902005</seCustomConfiguration.03><seCustomConfiguration.04>9923001</seCustomConfiguration.04><seCustomConfiguration.05>9903007</seCustomConfiguration.05>"
+  }
+]

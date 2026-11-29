@@ -3,6 +3,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId, NO_COMPANY } from "@/lib/company-scope";
 import { DEFAULT_DWELL_MINUTES } from "@/lib/dwell-defaults";
+import { NEMSIS_TARGETS, resolveNemsisTarget, type NemsisTargetId } from "@/lib/nemsis/ga/targets";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ export default function AdminSettings() {
   const [dwellDefaults, setDwellDefaults] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(DEFAULT_DWELL_MINUTES).map(([k, v]) => [k, v == null ? "" : String(v)])));
   const [dwellError, setDwellError] = useState<string | null>(null);
   const [settingsId, setSettingsId] = useState("");
+  const [nemsisTarget, setNemsisTarget] = useState<NemsisTargetId>("nemsis-3.5.1");
   const [graceWindow, setGraceWindow] = useState("15");
   const [loadTime, setLoadTime] = useState("10");
   const [unloadTime, setUnloadTime] = useState("10");
@@ -69,6 +71,7 @@ export default function AdminSettings() {
     const { data } = await supabase.from("company_settings").select("*").eq("company_id", companyId).maybeSingle();
       if (data) {
         setSettingsId(data.id);
+        setNemsisTarget(resolveNemsisTarget(data.nemsis_export_target).id);
         const map = data.default_dwell_minutes as Record<string, number | null>;
         setDwellDefaults(Object.fromEntries(Object.entries({ ...DEFAULT_DWELL_MINUTES, ...map }).map(([k, v]) => [k, v == null ? "" : String(v)])));
         setGraceWindow(String((data as any).grace_window_minutes ?? 15));
@@ -93,6 +96,7 @@ export default function AdminSettings() {
     if (Object.values(dwellDefaults).some(v => v !== "" && (!Number.isSafeInteger(Number(v)) || Number(v) < 0))) { setDwellError("Dwell minutes must be a non-negative whole number, or blank."); return; }
     setSaving(true);
     const payload: Record<string, unknown> = {
+      nemsis_export_target: nemsisTarget,
       default_dwell_minutes: Object.fromEntries(Object.entries(dwellDefaults).map(([k, v]) => [k, v === "" ? null : Number(v)])),
       grace_window_minutes: parseInt(graceWindow),
       load_time_minutes: parseInt(loadTime),
@@ -144,6 +148,7 @@ export default function AdminSettings() {
         </section>
 
         {/* Email Diagnostics */}
+        {isAdmin && <section className="space-y-3"><h3 className="text-lg font-semibold text-foreground">NEMSIS Export</h3><Label htmlFor="nemsis-target">Company export target</Label><Select value={nemsisTarget} onValueChange={v => setNemsisTarget(resolveNemsisTarget(v).id)} disabled={!settingsId || saving}><SelectTrigger id="nemsis-target"><SelectValue /></SelectTrigger><SelectContent>{Object.values(NEMSIS_TARGETS).map(target => <SelectItem key={target.id} value={target.id}>{target.label}</SelectItem>)}</SelectContent></Select></section>}
         {isAdmin && (
           <section className="space-y-3 rounded-lg border border-border p-4 bg-muted/20">
             <div className="flex items-start gap-2">

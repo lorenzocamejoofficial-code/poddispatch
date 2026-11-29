@@ -1,0 +1,13 @@
+import stateXml from '../states/ga/GA_StateDataSet.xml?raw';
+import { parseGaStateDataset } from './state-dataset';
+import { EMS_SECTION_SPECS, EMS_DEFINED_LISTS } from './schema.generated';
+import { findSpec, type DemFieldSpec } from '../dem-schema';
+import { GA_NEMT_IDS, NATIONAL_BINDINGS } from './pcr';
+import { GA_BLOCKING_RULES } from './blocking-rules.generated';
+export const GA_DATASET = parseGaStateDataset(stateXml);
+export const GA_CUSTOM_FIELDS = GA_DATASET.customConfiguration.filter(c => (GA_NEMT_IDS as readonly string[]).includes(c.id));
+const existingFields=/^(eRecord\.|dAgency\.|eCustomResults\.|eCrew\.|eVitals\.|eHistory\.|eTimes\.(03|07|11|13)$|eResponse\.(20|21)$|ePatient\.17$)/;
+export const GA_NATIONAL_FIELDS = [...new Set([...Object.keys(NATIONAL_BINDINGS),'eOther.08',...Object.values(GA_BLOCKING_RULES).flatMap(r=>r.elements).filter(tag=>!existingFields.test(tag))])].map(tag => findSpec(tag,EMS_SECTION_SPECS)).filter((s): s is DemFieldSpec => s?.kind==='field');
+export const GA_LISTS = EMS_DEFINED_LISTS;
+const priorVitals=findSpec('eVitals.02',EMS_SECTION_SPECS);
+export const GA_PRIOR_VITALS_OPTIONS = priorVitals?.kind==='field' && priorVitals.list ? EMS_DEFINED_LISTS[priorVitals.list]??[] : [];

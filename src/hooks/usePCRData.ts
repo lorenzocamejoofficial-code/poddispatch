@@ -43,6 +43,9 @@ export interface PCRTripData {
   hospital_outcome_json: any;
   medications_json: any[];
   procedures_json: any[];
+  ga_nemsis_json: import("@/lib/nemsis/ga/pcr").GaPcrSnapshot;
+  ga_source_medications_json?: unknown;
+  ga_source_procedures_json?: unknown;
   iv_access_json: any[];
   airway_json: any;
   narrative: string | null;
@@ -223,6 +226,8 @@ export function usePCRData(
 
       setTrip({
         ...data,
+        ga_source_medications_json: data.medications_json,
+        ga_source_procedures_json: data.procedures_json,
         vitals_json: Array.isArray(data.vitals_json) ? data.vitals_json : [],
         assessment_json: data.assessment_json || {},
         physical_exam_json: data.physical_exam_json || {},
@@ -329,9 +334,10 @@ export function usePCRData(
     const { error } = await supabase
       .from("trip_records")
       .update(payload)
-      .eq("id", tripId!);
+      .eq("id", tripId ?? NO_COMPANY)
+      .eq("company_id", (await getActiveCompanyId()) ?? NO_COMPANY);
     if (error) {
-      console.error("PCR auto-save error:", error);
+      console.error("PCR auto-save failed");
       failedSavesRef.current.set(key, payload);
       setFailedSaves(new Map(failedSavesRef.current));
       toast.error("Couldn't save your change", {
@@ -353,7 +359,7 @@ export function usePCRData(
     }
 
     // Optimistic local update
-    setTrip(prev => prev ? { ...prev, [field]: value } : prev);
+    setTrip(prev => prev ? { ...prev, [field]: value, ...(field === "medications_json" ? { ga_source_medications_json: value } : field === "procedures_json" ? { ga_source_procedures_json: value } : {}) } : prev);
 
     // Mark as in_progress if was not_started
     const extraFields: Record<string, any> = {};
