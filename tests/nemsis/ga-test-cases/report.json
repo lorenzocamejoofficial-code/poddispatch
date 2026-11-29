@@ -24,14 +24,12 @@
         "score": 98,
         "failedWarningRules": 3,
         "totalWarningRules": 254,
-        "blocking": 3,
+        "blocking": 1,
         "ready": false
       },
       "fatal": [],
       "error": [
-        "Rule_3640 — eHistory.902, eCustomResults.02, eHistory.901, eCustomResults.01, eHistory.904, eHistory.905, eTimes.03, eHistory.906: Georgia blocking rule Rule_3640 failed.",
-        "Rule_3854 — eDisposition.21, eDisposition.24, eDisposition.30, eResponse.05: Georgia blocking rule Rule_3854 failed.",
-        "Rule_3858 — eDisposition.24, eDisposition.21, eDisposition.30, eResponse.05: Georgia blocking rule Rule_3858 failed."
+        "Rule_3640 — eHistory.902, eCustomResults.02, eHistory.901, eCustomResults.01, eHistory.904, eHistory.905, eTimes.03, eHistory.906: Georgia blocking rule Rule_3640 failed."
       ],
       "warning": [
         "Rule_3882 — eDisposition.27, ePatient.06, ePatient.22: Patient's Home City cannot be blank. Enter value or select Unable to Complete.",
@@ -43,8 +41,8 @@
         "eResponse.05: document prints \"Hospital-to-Hospital Transport\"; the 3.5.0 list has \"Hospital-to-Hospital Transfer\" (2205005) — used as the closest match; confirm with Georgia OEMS.",
         "eScene.09: document gives text only (\"Hospital-Patient room\"); the code from the NEMSIS ICD-10 Y92 suggested list is not printed.",
         "eHistory.12: current medications are given as names only (Abstral; Acetaminophen/butalbital/Caffeine/Codeine; Aspirin/Caffeine/Orphenadrine); RxNorm codes are not printed.",
-        "eHistory.902: Recent Travel is Yes but no Travel Location is given.",
-        "eDisposition.24: a stray \"No\" appears near the Hospital Team Activations heading; the layout does not tie it unambiguously to eDisposition.24.",
+        "eHistory.902: Recent Travel is Yes; the line after it prints only \":\" with no label or value, so no Travel Location is given (left blank).",
+        "eDisposition.24: page 3 prints \"Destination Team Pre-Arrival Alert or Activation - eDisposition.24\" with \"No\" as its table value; resolved to \"No\" (4224001).",
         "ePatient home address: street \"123 My House\", College Park GA — city/county codes are not printed and College Park is not confirmable from the state file.",
         "eVitals.01: time printed without a date; the incident date was used.",
         "eCrew.02 for E012345: document prints \"EMT\"; resolved to \"Emergency Medical Technician (EMT)\".",
@@ -67,7 +65,6 @@
         "eArrest.22",
         "eDispatch.02",
         "eDisposition.18",
-        "eDisposition.24",
         "eDisposition.25",
         "eInjury.01",
         "eInjury.03",
