@@ -19,7 +19,7 @@ describe('Georgia facility directory', () => {
     const rows = facilityDirectoryRows(loadGaFacilityDirectory(xml));
     expect(rows).toHaveLength(2950);
     expect(rows.some(f => f.state_fips === '12')).toBe(true);
-    expect(rows.find(f => f.code === 'OEMS0104')).toMatchObject({ name: 'AnMed Health Medical Center', address: '800 North Fant Street', state_fips: '45', zip: '29621', county_fips: '45007', country: 'US', geocode: '34.511562,-82.648597', latitude: 34.511562, longitude: -82.648597, phone: '864-512-1000', cms_provider_number: '1244878' });
+    expect(rows.find(f => f.code === 'OEMS0104')).toMatchObject({ name: 'AnMed Health Medical Center', address: '800 North Fant Street', state_fips: '45', zip: '29621', county_fips: '45007', country: 'US', geocode: '34.511562,-82.648597', latitude: 34.511562, longitude: -82.648597, phone: '864-512-1000', city_code: '1244878' });
   });
   it('preserves geocodes even when no usable coordinate can be derived', () => {
     expect(facilityCoordinates('0,0')).toEqual({ latitude: 0, longitude: 0 });

@@ -135,13 +135,11 @@
         "score": 97,
         "failedWarningRules": 6,
         "totalWarningRules": 254,
-        "blocking": 1,
-        "ready": false
+        "blocking": 0,
+        "ready": true
       },
       "fatal": [],
-      "error": [
-        "Rule_3585 — eScene.21, eDisposition.27: Georgia blocking rule Rule_3585 failed."
-      ],
+      "error": [],
       "warning": [
         "Rule_3740 — eDisposition.27, eHistory.06: Medication Allergies is required with patient contact (grid)",
         "Rule_3882 — eDisposition.27, ePatient.06, ePatient.22: Patient's Home City cannot be blank. Enter value or select Unable to Complete.",
@@ -154,7 +152,8 @@
         "eHistory.06: \"Allergy to Penicillin\" is given as text; the ICD-10 code is not printed.",
         "eHistory.12: current medication \"insulin Lispro (Humalog)\" is given as a name only; the RxNorm code is not printed.",
         "eScene.09: document gives text only (\"Private Residence-Single-family non-institutional house\"); the ICD-10 Y92 code is not printed.",
-        "eScene.17 / eScene.21: Tifton / Tift are names only; ZIP 31793 has no facility in the state file to confirm the GNIS/FIPS codes.",
+        "eScene.17: Tifton is a name only; the GNIS city code is not printed and not confirmed from the state file.",
+        "eScene.21: Tift County resolved to ANSI/FIPS 13277 (state 13 + county 277), the sFacility.11 county code of Tift Regional Medical Center in GA_StateDataSet.xml.",
         "eScene.07 (Mass Casualty Incident), eResponse.10 (scene delay), eTimes.12 (transfer of care time) are not given.",
         "ePatient.13: document prints \"Gender: Female\"; Georgia Rule_3619 requires ePatient.13, whose 3.5.0 value is \"Female (DEPRECATED)\" (9906001).",
         "ePatient home city: Marietta GA 30066 — city/county codes are not printed.",
@@ -223,7 +222,6 @@
         "eScene.07",
         "eScene.08",
         "eScene.09",
-        "eScene.21",
         "eSituation.01",
         "eSituation.07",
         "eSituation.08",

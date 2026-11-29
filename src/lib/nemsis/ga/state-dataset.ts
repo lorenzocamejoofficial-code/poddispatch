@@ -5,11 +5,11 @@
  * StateDataSet layout and must be confirmed against the supplied file.
  */
 /** Facility fields per GA_StateDataSet.xml (confirmed): code=sFacility.03 (eDisposition.02 binds to it),
- *  name=.02, address=.07, cmsNumber=.08, stateFips=.09, zip=.10, county(FIPS)=.11, country=.12,
+ *  name=.02, address=.07, cityCode=.08 (city code, e.g. 351615 = Atlanta), stateFips=.09, zip=.10, county(FIPS)=.11, country=.12,
  *  geocode=.13, phone=.15. Out-of-state facilities (SC, FL, …) are kept — never filtered to GA. */
 export interface GaFacility {
   code: string; name: string; type?: string; county?: string; zip?: string;
-  address?: string; cmsNumber?: string; stateFips?: string; country?: string; geocode?: string; phone?: string;
+  address?: string; cityCode?: string; stateFips?: string; country?: string; geocode?: string; phone?: string;
 }
 
 /** One state-declared custom element (seCustomConfiguration.CustomGroup). */
@@ -72,7 +72,7 @@ export function parseGaStateDataset(xml: string): GaStateDataset {
       const code = text(f, "sFacility.03"), name = text(f, "sFacility.02");
       if (!code || !name) continue;
       const fac: GaFacility = { code, name: unescape(name), type, county: text(f, "sFacility.11"), zip: text(f, "sFacility.10") };
-      const extra: [keyof GaFacility, string][] = [["address", "sFacility.07"], ["cmsNumber", "sFacility.08"], ["stateFips", "sFacility.09"], ["country", "sFacility.12"], ["geocode", "sFacility.13"], ["phone", "sFacility.15"]];
+      const extra: [keyof GaFacility, string][] = [["address", "sFacility.07"], ["cityCode", "sFacility.08"], ["stateFips", "sFacility.09"], ["country", "sFacility.12"], ["geocode", "sFacility.13"], ["phone", "sFacility.15"]];
       for (const [k, t] of extra) { const v = text(f, t); if (v) (fac as unknown as Record<string, string>)[k] = unescape(v); }
       facilities.push(fac);
     }

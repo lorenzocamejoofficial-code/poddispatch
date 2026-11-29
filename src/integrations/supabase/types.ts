@@ -2949,6 +2949,7 @@ export type Database = {
         Row: {
           active: boolean
           address: string | null
+          city_code: string | null
           cms_provider_number: string | null
           code: string
           company_id: string
@@ -2968,6 +2969,7 @@ export type Database = {
         Insert: {
           active?: boolean
           address?: string | null
+          city_code?: string | null
           cms_provider_number?: string | null
           code: string
           company_id: string
@@ -2987,6 +2989,7 @@ export type Database = {
         Update: {
           active?: boolean
           address?: string | null
+          city_code?: string | null
           cms_provider_number?: string | null
           code?: string
           company_id?: string

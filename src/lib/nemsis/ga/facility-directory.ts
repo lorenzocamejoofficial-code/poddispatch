@@ -27,7 +27,7 @@ export function facilityDirectoryRows(facilities: GaFacility[]) {
   return facilities.map(f => ({ code: f.code, name: f.name, facility_type: f.type ?? null,
     address: f.address ?? null, state_fips: f.stateFips ?? null, zip: f.zip ?? null,
     county_fips: f.county ?? null, country: f.country ?? null, geocode: f.geocode ?? null,
-    ...facilityCoordinates(f.geocode), phone: f.phone ?? null, cms_provider_number: f.cmsNumber ?? null }));
+    ...facilityCoordinates(f.geocode), phone: f.phone ?? null, city_code: f.cityCode ?? null }));
 }
 
 /** Only the Georgia snapshot changes; scheduling destination text and 3.5.1 stay untouched. */

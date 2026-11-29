@@ -19,7 +19,7 @@ describe('Georgia directory database guarantees', () => {
       SELECT public.import_ga_facilities('${a}', $rows$${JSON.stringify(rows)}$rows$::jsonb, '${hash}', false);
       SELECT public.import_ga_facilities('${a}', '[{"code":"OTHER","name":"Other"}]', '${hash}', true);
       SELECT count(*),count(*) FILTER(WHERE state_fips='45'),count(*) FILTER(WHERE state_fips='12') FROM public.ga_facilities WHERE company_id='${a}' AND active;
-      SELECT geocode,latitude,longitude,cms_provider_number FROM public.ga_facilities WHERE company_id='${a}' AND code='OEMS0104';
+      SELECT geocode,latitude,longitude,city_code FROM public.ga_facilities WHERE company_id='${a}' AND code='OEMS0104';
       ROLLBACK;`);
     expect(result.trim().split('\n').slice(0, 2)).toEqual(['2950','2950']);
     expect(result).toContain('34.511562,-82.648597|34.511562|-82.648597|1244878');
