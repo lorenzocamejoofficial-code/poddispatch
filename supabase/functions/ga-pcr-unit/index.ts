@@ -1,5 +1,5 @@
 import { signUnitPayload } from '../_shared/nemsis/validation/unit-sig.ts';
-import { runGaBlockingUnit } from '../_shared/nemsis/ga/blocking-engine.ts';
+import { runGaBlockingUnit } from './blocking-engine.ts';
 Deno.serve(async req=>{
  const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);

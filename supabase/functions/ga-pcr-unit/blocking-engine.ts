@@ -1,9 +1,9 @@
 /** Isolated GA 3.5.0 XSD + blocking-only Schematron. Never returns source values. */
 import SaxonJS from 'npm:saxon-js@2.7.0';
 import { GA_BLOCKING_UNITS,GA_RULE_METADATA,GA_XSD_BUNDLE } from './blocking-assets.generated.ts';
-import { XmllintModule,XMLLINT_WASM_GZ_B64 } from '../validation/xmllint-vendor.generated.ts';
-import { parseSvrl,type ValidationFinding } from './validation.ts';
-import { sanitizeGaBlockingResults } from './blocking-results.ts';
+import { XmllintModule,XMLLINT_WASM_GZ_B64 } from '../_shared/nemsis/validation/xmllint-vendor.generated.ts';
+import { parseSvrl,type ValidationFinding } from '../_shared/nemsis/ga/validation.ts';
+import { sanitizeGaBlockingResults } from '../_shared/nemsis/ga/blocking-results.ts';
 async function unzip(b64:string):Promise<Uint8Array>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
 const decode=async(b64:string)=>new TextDecoder().decode(await unzip(b64));
 let wasm:Uint8Array|undefined;let xsds:{fileName:string;contents:string}[]|undefined;

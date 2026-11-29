@@ -9,6 +9,9 @@ import { signUnitPayload } from '../_shared/nemsis/validation/unit-sig.ts';
 import type { ValidationFinding } from '../_shared/nemsis/ga/validation.ts';
 import { importGaDirectory } from '../_shared/nemsis/ga/directory-store.ts';
 import { gaDestinationFindings } from '../_shared/nemsis/ga/facility-directory.ts';
+import { gaDestinationDiscrepancyFindings,gaValidationScore } from '../_shared/nemsis/ga/warning-results.ts';
+import { GA_WARNING_UNIT_IDS } from '../_shared/nemsis/ga/warning-rules.generated.ts';
+const BLOCKING_UNITS=['ga-xsd','ga-blocking-p1','ga-blocking-p2','ga-blocking-p3','ga-blocking-p4'];
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
 const uuid=(v:unknown):v is string=>typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 Deno.serve(async req=>{
@@ -41,6 +44,8 @@ Deno.serve(async req=>{
   let xml:string|undefined;
   const findings:ValidationFinding[]=[...prepared.findings];
   const destinationCode = trip.ga_nemsis_json?.national?.['eDisposition.02'];
+  findings.push(...gaDestinationDiscrepancyFindings(destinationCode));
+  let warningUnitsComplete=false;
   if (typeof destinationCode === 'string' && destinationCode.trim()) {
    try {
     await importGaDirectory(createClient(url,service),body.company_id,true);
@@ -51,17 +56,21 @@ Deno.serve(async req=>{
   try {
    xml=buildGaEmsDataSet(prepared.input);
    const persistedXml=xml;
-   const results=await Promise.all(['ga-xsd','ga-blocking-p1','ga-blocking-p2','ga-blocking-p3','ga-blocking-p4'].map(async unit=>{
+   const runUnit=async(unit:string)=>{
     const payload=JSON.stringify({unit,xml:persistedXml});
     const signature=await signUnitPayload(payload);
-    const response=await fetch(`${url}/functions/v1/ga-pcr-unit`,{method:'POST',headers:{'Content-Type':'application/json','x-unit-sig':signature,Authorization:`Bearer ${service}`},body:payload,signal:AbortSignal.timeout(30000)});
+    const response=await fetch(`${url}/functions/v1/${unit.startsWith('ga-warning-')?'ga-pcr-warning-unit':'ga-pcr-unit'}`,{method:'POST',headers:{'Content-Type':'application/json','x-unit-sig':signature,Authorization:`Bearer ${service}`},body:payload,signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw Error('Georgia unit unavailable');
     return await response.json() as {ok:boolean;findings:ValidationFinding[]};
-   }));
+   };
+   // Warning units never gate finalization; a failed warning unit only makes the score unknown.
+   const [results,warnings]=await Promise.all([Promise.all(BLOCKING_UNITS.map(runUnit)),Promise.all(GA_WARNING_UNIT_IDS.map(u=>runUnit(u).catch(()=>({ok:false,findings:[] as ValidationFinding[]}))))]);
+   findings.push(...warnings.flatMap(r=>r.findings.filter(f=>f.level==='WARNING')));
+   warningUnitsComplete=warnings.every(r=>r.ok);
    findings.push(...results.flatMap(r=>r.findings));
    if(results.some(r=>!r.ok))findings.push({level:'ERROR',source:'Georgia validation',message:'PatientCareReport: a Georgia validation step did not complete.',location:null,elements:[],rule_id:'GA.SERVICE'});
   }catch{findings.push({level:'ERROR',source:'Georgia validation',message:'PatientCareReport: Georgia validation could not complete. Finalization remains blocked.',location:null,elements:[],rule_id:'GA.SERVICE'});}
-  const result=summarize('EMS',findings,[{id:'ga-presubmit',source:'Georgia 16 FATAL + 56 ERROR and 3.5.0 XSD',version:'3.5.0.251001CP6_GA260904',enforced:true}]);
+  const result={...summarize('EMS',findings,[{id:'ga-presubmit',source:'Georgia 326-rule Schematron (16 FATAL + 56 ERROR blocking, 254 WARNING) and 3.5.0 XSD',version:'3.5.0.251001CP6_GA260904',enforced:true}]),ga_score:gaValidationScore(findings,warningUnitsComplete)};
   if(body.action==='validate')return reply({result});
   if(!result.can_finalize)return reply({result,error:'Georgia errors must be corrected before queueing'},422);
   if(trip.pcr_status!=='submitted')return reply({error:'PCR must be finalized before queueing'},409);

@@ -51,6 +51,7 @@ import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { NemsisValidationPanel } from "@/components/nemsis/NemsisValidationPanel";
 import { GaPcrFields } from "@/components/nemsis/GaPcrFields";
+import { GaValidationReport } from "@/components/nemsis/GaValidationReport";
 import { useNemsisTarget } from "@/hooks/useNemsisTarget";
 import { gaMedicationEntries, gaProcedureEntries } from "@/lib/nemsis/ga/pcr";
 import { decideFinalization, findingsKey, type ValidationResult } from "@/lib/nemsis/validation";
@@ -930,6 +931,7 @@ export default function PCRPage() {
   const exportTarget = useNemsisTarget(trip?.company_id);
   const [gaCheck, setGaCheck] = useState<ValidationResult | null>(null);
   const [gaChecking, setGaChecking] = useState(false);
+  const [gaFocus, setGaFocus] = useState<{ element: string; nonce: number } | null>(null);
   useEffect(() => { setGaCheck(null); }, [trip?.ga_nemsis_json, trip?.vitals_json, trip?.odometer_at_scene, trip?.odometer_at_destination, trip?.attending_medic_id, exportTarget.target]);
   const checkGeorgia = async () => {
     if (!trip?.company_id || saving || unsavedFieldCount > 0) { toast.error("Wait for PCR entries to save before checking Georgia submission."); return null; }
@@ -1718,8 +1720,8 @@ export default function PCRPage() {
 
         {/* Emergency Upgrade removed — now on crew dashboard only */}
         {exportTarget.target === "ga-3.5.0" && <>
-          <GaPcrFields companyId={trip.company_id} snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} />
-          {gaCheck && <NemsisValidationPanel result={gaCheck} title="Georgia pre-submit" checkDescription="Georgia 3.5.0 FATAL and blocking ERROR pre-check" />}
+          <GaPcrFields companyId={trip.company_id} snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} focus={gaFocus} />
+          {gaCheck && <GaValidationReport result={gaCheck} onGoTo={element => setGaFocus({ element, nonce: Date.now() })} />}
         </>}
 
         <div className="space-y-3">

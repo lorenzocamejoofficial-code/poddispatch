@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { gaFieldTargetPrefix } from '@/lib/nemsis/ga/field-targets';
 import { GaDestinationPicker } from './GaDestinationPicker';
 import { bindGaDestination } from '@/lib/nemsis/ga/facility-directory';
 
@@ -16,8 +17,15 @@ const decode=(v:string):EmsValue=>v.startsWith('PN:')?{pn:v.slice(3)}:v.startsWi
 function CodeSelect({id,label,value,options,disabled,onChange}:{id:string;label:string;value:string;options:[string,string][];disabled:boolean;onChange:(v:string)=>void}){
  return <div className="space-y-1"><Label htmlFor={id}>{label}</Label><Select value={value||'__blank'} onValueChange={v=>onChange(v==='__blank'?'':v)} disabled={disabled}><SelectTrigger id={id}><SelectValue placeholder="Not entered"/></SelectTrigger><SelectContent><SelectItem value="__blank">Not entered</SelectItem>{options.map(([code,text])=><SelectItem key={code} value={code}>{text}</SelectItem>)}</SelectContent></Select></div>;
 }
-export function GaPcrFields({snapshot,disabled,onChange,vitals,medications,procedures,crewIds,onCheck,checking,companyId}:{snapshot:GaPcrSnapshot;disabled:boolean;onChange:(s:GaPcrSnapshot)=>void;vitals:Record<string,unknown>[];medications:Record<string,unknown>[];procedures:Record<string,unknown>[];crewIds:string[];onCheck:()=>void;checking:boolean;companyId:string}){
+export function GaPcrFields({snapshot,disabled,onChange,vitals,medications,procedures,crewIds,onCheck,checking,companyId,focus}:{snapshot:GaPcrSnapshot;disabled:boolean;onChange:(s:GaPcrSnapshot)=>void;vitals:Record<string,unknown>[];medications:Record<string,unknown>[];procedures:Record<string,unknown>[];crewIds:string[];focus?:{element:string;nonce:number}|null;onCheck:()=>void;checking:boolean;companyId:string}){
  const [open,setOpen]=useState(false);
+ useEffect(()=>{
+  const prefix=focus?gaFieldTargetPrefix(focus.element):null;if(!prefix)return;
+  setOpen(true);
+  const raf=requestAnimationFrame(()=>{const el=document.querySelector<HTMLElement>(`[id^="${prefix}"]`);if(!el)return;
+   el.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});el.focus({preventScroll:true});});
+  return ()=>cancelAnimationFrame(raf);
+ },[focus]);
  const setNational=(tag:string,value:string)=>{const national={...snapshot.national};if(value)national[tag]=decode(value);else delete national[tag];onChange({...snapshot,national});};
  const saveCustom=(r:GaCustomResult)=>{const customResults=(snapshot.customResults??[]).filter(x=>!(x.elementId===r.elementId && x.correlationId===r.correlationId));if(r.values?.length||r.nv||r.pn)customResults.push(r);onChange({...snapshot,customResults});};
  return <section className="space-y-4 border-t border-border py-4">

@@ -14,6 +14,7 @@ const files:Record<string,string>={
  'live-sections.ts':'src/lib/nemsis/ga/live-sections.ts','schema.generated.ts':'src/lib/nemsis/ga/schema.generated.ts',
  'blocking-results.ts':'src/lib/nemsis/ga/blocking-results.ts','blocking-rules.generated.ts':'src/lib/nemsis/ga/blocking-rules.generated.ts',
  'facility-directory.ts':'src/lib/nemsis/ga/facility-directory.ts',
+ 'warning-results.ts':'src/lib/nemsis/ga/warning-results.ts','warning-rules.generated.ts':'src/lib/nemsis/ga/warning-rules.generated.ts',
 };
 for(const [name,path] of Object.entries(files)){
  const source=readFileSync(path,'utf8').replace(/from (["'])(\.\.?\/[^"']+)\1/g,(_m,q,p)=>`from ${q}./${p.split('/').pop()}.ts${q}`);

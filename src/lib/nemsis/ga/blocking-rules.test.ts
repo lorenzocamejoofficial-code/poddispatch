@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { GA_BLOCKING_RULES } from './blocking-rules.generated';
-import { GA_BLOCKING_UNITS } from '../../../../supabase/functions/_shared/nemsis/ga/blocking-assets.generated';
+import { GA_BLOCKING_UNITS } from '../../../../supabase/functions/ga-pcr-unit/blocking-assets.generated';
 import { parseSvrl } from '../validation';
 import { sanitizeGaBlockingResults } from './blocking-results';
 const SaxonJS=createRequire(import.meta.url)('saxon-js');
