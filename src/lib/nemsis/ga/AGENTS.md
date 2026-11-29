@@ -1,0 +1,3 @@
+- Georgia 3.5.0 is a parallel target selected via `resolveNemsisTarget` (unknown → certified 3.5.1); never edit the 3.5.1 exporter/fixtures to serve Georgia — why: the certified path must not regress.
+- `validateGaSubmission` findings are all enforced ERRORs (FATAL prefixed) and contain no patient values; the GA Schematron stays the source of truth — why: blocking parity with GEMSIS, PHI-safe messages.
+- Code values come from the NEMSIS defined lists; destination-code checks run only once a GA facility list is loaded — why: avoid invented codes and false rejections.
