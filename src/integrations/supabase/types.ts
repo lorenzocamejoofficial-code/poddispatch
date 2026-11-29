@@ -2945,6 +2945,74 @@ export type Database = {
         }
         Relationships: []
       }
+      ga_facilities: {
+        Row: {
+          active: boolean
+          address: string | null
+          cms_provider_number: string | null
+          code: string
+          company_id: string
+          country: string | null
+          county_fips: string | null
+          facility_type: string | null
+          geocode: string | null
+          imported_at: string
+          latitude: number | null
+          longitude: number | null
+          name: string
+          phone: string | null
+          source_hash: string
+          state_fips: string | null
+          zip: string | null
+        }
+        Insert: {
+          active?: boolean
+          address?: string | null
+          cms_provider_number?: string | null
+          code: string
+          company_id: string
+          country?: string | null
+          county_fips?: string | null
+          facility_type?: string | null
+          geocode?: string | null
+          imported_at?: string
+          latitude?: number | null
+          longitude?: number | null
+          name: string
+          phone?: string | null
+          source_hash: string
+          state_fips?: string | null
+          zip?: string | null
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          cms_provider_number?: string | null
+          code?: string
+          company_id?: string
+          country?: string | null
+          county_fips?: string | null
+          facility_type?: string | null
+          geocode?: string | null
+          imported_at?: string
+          latitude?: number | null
+          longitude?: number | null
+          name?: string
+          phone?: string | null
+          source_hash?: string
+          state_fips?: string | null
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ga_facilities_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       geocode_cache: {
         Row: {
           address_hash: string
@@ -7293,6 +7361,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      import_ga_facilities: {
+        Args: {
+          p_company_id: string
+          p_initialize_only?: boolean
+          p_rows: Json
+          p_source_hash: string
+        }
+        Returns: number
       }
       is_admin: { Args: never; Returns: boolean }
       is_billing: { Args: never; Returns: boolean }

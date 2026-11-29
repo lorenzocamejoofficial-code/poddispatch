@@ -16,6 +16,7 @@ import { Settings2, Phone, Mail } from "lucide-react";
 import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
 import { TrialBanner } from "@/components/onboarding/TrialBanner";
 import { SubscriptionPanel } from "@/components/billing/SubscriptionPanel";
+import { GaFacilityDirectorySettings } from "@/components/nemsis/GaFacilityDirectorySettings";
 
 export default function AdminSettings() {
   const { role, isSystemCreator } = useAuth();
@@ -148,7 +149,7 @@ export default function AdminSettings() {
         </section>
 
         {/* Email Diagnostics */}
-        {isAdmin && <section className="space-y-3"><h3 className="text-lg font-semibold text-foreground">NEMSIS Export</h3><Label htmlFor="nemsis-target">Company export target</Label><Select value={nemsisTarget} onValueChange={v => setNemsisTarget(resolveNemsisTarget(v).id)} disabled={!settingsId || saving}><SelectTrigger id="nemsis-target"><SelectValue /></SelectTrigger><SelectContent>{Object.values(NEMSIS_TARGETS).map(target => <SelectItem key={target.id} value={target.id}>{target.label}</SelectItem>)}</SelectContent></Select></section>}
+        {isAdmin && <section className="space-y-3"><h3 className="text-lg font-semibold text-foreground">NEMSIS Export</h3><Label htmlFor="nemsis-target">Company export target</Label><Select value={nemsisTarget} onValueChange={v => setNemsisTarget(resolveNemsisTarget(v).id)} disabled={!settingsId || saving}><SelectTrigger id="nemsis-target"><SelectValue /></SelectTrigger><SelectContent>{Object.values(NEMSIS_TARGETS).map(target => <SelectItem key={target.id} value={target.id}>{target.label}</SelectItem>)}</SelectContent></Select>{nemsisTarget === 'ga-3.5.0' && <GaFacilityDirectorySettings />}</section>}
         {isAdmin && (
           <section className="space-y-3 rounded-lg border border-border p-4 bg-muted/20">
             <div className="flex items-start gap-2">

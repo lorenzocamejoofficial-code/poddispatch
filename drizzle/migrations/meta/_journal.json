@@ -176,6 +176,13 @@
       "when": 1795975445083,
       "tag": "0024_ga_pcr_capture_and_crew_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795977573695,
+      "tag": "0025_ga_facility_directory",
+      "breakpoints": true
     }
   ]
 }

@@ -1718,7 +1718,7 @@ export default function PCRPage() {
 
         {/* Emergency Upgrade removed — now on crew dashboard only */}
         {exportTarget.target === "ga-3.5.0" && <>
-          <GaPcrFields snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} />
+          <GaPcrFields companyId={trip.company_id} snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} />
           {gaCheck && <NemsisValidationPanel result={gaCheck} title="Georgia pre-submit" checkDescription="Georgia 3.5.0 FATAL and blocking ERROR pre-check" />}
         </>}
 

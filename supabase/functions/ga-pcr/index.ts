@@ -7,6 +7,8 @@ import { summarize } from '../_shared/nemsis/ga/validation.ts';
 import config from '../_shared/nemsis/ga/custom-configuration.json' with { type: 'json' };
 import { signUnitPayload } from '../_shared/nemsis/validation/unit-sig.ts';
 import type { ValidationFinding } from '../_shared/nemsis/ga/validation.ts';
+import { importGaDirectory } from '../_shared/nemsis/ga/directory-store.ts';
+import { gaDestinationFindings } from '../_shared/nemsis/ga/facility-directory.ts';
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
 const uuid=(v:unknown):v is string=>typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 Deno.serve(async req=>{
@@ -28,16 +30,24 @@ Deno.serve(async req=>{
   if(settings?.nemsis_export_target!=='ga-3.5.0')return reply({error:'Company is not configured for Georgia 3.5.0'},409);
   const [{data:patient,error:patientError},{data:truck,error:truckError},{data:assignment,error:crewError}]=await Promise.all([
    trip.patient_id?client.from('patients').select('first_name,last_name,dob,sex').eq('company_id',body.company_id).eq('id',trip.patient_id).maybeSingle():Promise.resolve({data:null,error:null}),
-   trip.truck_id?client.from('trucks').select('unit_number').eq('company_id',body.company_id).eq('id',trip.truck_id).maybeSingle():Promise.resolve({data:null,error:null}),
+   trip.truck_id?client.from('trucks').select('vehicle_id').eq('company_id',body.company_id).eq('id',trip.truck_id).maybeSingle():Promise.resolve({data:null,error:null}),
    trip.crew_id?client.from('crews').select('member1_id,member2_id,member3_id').eq('company_id',body.company_id).eq('id',trip.crew_id).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
   if(patientError||truckError||crewError)return reply({error:'PCR context unavailable'},503);
   const ids=[assignment?.member1_id,assignment?.member2_id,assignment?.member3_id].filter(Boolean);
   const {data:members,error:membersError}=ids.length?await client.from('profiles').select('id,cert_level').eq('company_id',body.company_id).in('id',ids):{data:[],error:null};
   if(membersError)return reply({error:'Crew context unavailable'},503);
-  const prepared=prepareGaPcr(trip,patient,{agencyNumber:company.state_ems_agency_number,stateUniqueId:company.state_ems_agency_number,agencyState:company.state_ems_license_state==='GA'?'13':company.state_ems_license_state,unitNumber:truck?.unit_number,crew:members??[],customConfiguration:config});
+  const prepared=prepareGaPcr(trip,patient,{agencyNumber:company.state_ems_agency_number,stateUniqueId:company.state_ems_agency_number,agencyState:company.state_ems_license_state==='GA'?'13':company.state_ems_license_state,unitNumber:truck?.vehicle_id,crew:members??[],customConfiguration:config});
   let xml:string|undefined;
   const findings:ValidationFinding[]=[...prepared.findings];
+  const destinationCode = trip.ga_nemsis_json?.national?.['eDisposition.02'];
+  if (typeof destinationCode === 'string' && destinationCode.trim()) {
+   try {
+    await importGaDirectory(createClient(url,service),body.company_id,true);
+    const {data:facility,error:facilityError}=await client.from('ga_facilities').select('code').eq('company_id',body.company_id).eq('active',true).eq('code',destinationCode).maybeSingle();
+    findings.push(...gaDestinationFindings(destinationCode,!!facility,!facilityError));
+   } catch { findings.push(...gaDestinationFindings(destinationCode,false,false)); }
+  }
   try {
    xml=buildGaEmsDataSet(prepared.input);
    const persistedXml=xml;
