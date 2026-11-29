@@ -5,6 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { loadGaFacilities, type GaDirectoryFacility } from '@/lib/ga-facilities';
+import schematron from '@/lib/nemsis/states/ga/GA_EMSDataSet.sch.xml?raw';
+import { gaSchematronDestinationCodes } from '@/lib/nemsis/ga/destination-rule';
+const acceptedCodes = gaSchematronDestinationCodes(schematron);
 
 export function GaDestinationPicker({ value, onChange, disabled, companyId }: {
   value: string; onChange: (code: string) => void; disabled: boolean; companyId: string;
@@ -46,6 +49,7 @@ export function GaDestinationPicker({ value, onChange, disabled, companyId }: {
               {matches.slice(0, 50).map(f => <CommandItem key={f.code} value={f.code} onSelect={() => { onChange(f.code); setOpen(false); setQuery(''); }} className="flex flex-col items-start gap-1">
                 <span className="whitespace-normal">{f.name} · {f.code}</span>
                 <span className="text-xs text-muted-foreground whitespace-normal">{[f.address, f.zip, f.state_fips ? `State FIPS ${f.state_fips}` : null].filter(Boolean).join(' · ')}</span>
+                {!acceptedCodes.has(f.code) && <span className="text-xs text-destructive">State-listed; bundled Georgia destination rule rejects this code</span>}
               </CommandItem>)}
             </CommandList>
             {matches.length > 50 && <p className="border-t px-3 py-2 text-xs text-muted-foreground">{matches.length} matches · First 50 shown</p>}
@@ -55,6 +59,7 @@ export function GaDestinationPicker({ value, onChange, disabled, companyId }: {
       {!!value && !disabled && <Button type="button" variant="ghost" size="icon" aria-label="Clear Georgia destination" title="Clear Georgia destination" onClick={() => onChange('')}><X className="h-4 w-4" /></Button>}
     </div>
     {selected && <p className="text-xs text-muted-foreground">{[selected.address, selected.zip].filter(Boolean).join(' · ')}</p>}
+    {selected && !acceptedCodes.has(selected.code) && <p className="text-xs text-destructive">eDisposition.02: This state-listed facility is missing from the bundled Georgia destination rule. Finalization remains blocked.</p>}
     {invalid && <p className="text-xs text-destructive">Select a facility from the current Georgia directory.</p>}
     {error && <div className="flex flex-wrap items-center gap-2"><p className="text-xs text-destructive">Georgia facilities could not be loaded. Your saved destination has not changed.</p><Button type="button" size="sm" variant="outline" onClick={() => setRetry(n => n + 1)}>Retry</Button></div>}
   </div>;

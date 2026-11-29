@@ -4,11 +4,17 @@ import { bindGaDestination, facilityCoordinates, facilityDirectoryRows, gaDestin
 import { buildGaEmsDataSet } from './exporter';
 import { prepareGaPcr } from './pcr';
 import { parseGaStateDataset } from './state-dataset';
+import { gaSchematronDestinationCodes } from './destination-rule';
 
 const xml = readFileSync('src/lib/nemsis/states/ga/GA_StateDataSet.xml', 'utf8');
 const minimal = (body: string) => `<StateDataSet><sState><sState.01>13</sState.01></sState><sFacility><sFacilityGroup><sFacility.01>1</sFacility.01>${body}</sFacilityGroup></sFacility></StateDataSet>`;
 const group = '<sFacility.FacilityGroup><sFacility.02>Test Reference Facility</sFacility.02><sFacility.03>TEST1</sFacility.03></sFacility.FacilityGroup>';
 describe('Georgia facility directory', () => {
+  it('preserves and identifies the three official dataset/Schematron discrepancies without changing codes', () => {
+    const accepted = gaSchematronDestinationCodes(readFileSync('src/lib/nemsis/states/ga/GA_EMSDataSet.sch.xml','utf8'));
+    expect(accepted.has('OEMS0104')).toBe(true);
+    expect(loadGaFacilityDirectory(xml).filter(f => !accepted.has(f.code)).map(f => f.code).sort()).toEqual(['OEMS0520','OEMS0682','OEMS0691']);
+  });
   it('imports all 2,950 facilities without filtering out-of-state facilities', () => {
     const rows = facilityDirectoryRows(loadGaFacilityDirectory(xml));
     expect(rows).toHaveLength(2950);
