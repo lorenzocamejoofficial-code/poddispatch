@@ -1802,6 +1802,7 @@ export type Database = {
           grace_window_minutes: number
           id: string
           load_time_minutes: number
+          nemsis_export_target: string
           retention_policy_years: number
           session_timeout_minutes: number
           session_warning_enabled: boolean
@@ -1823,6 +1824,7 @@ export type Database = {
           grace_window_minutes?: number
           id?: string
           load_time_minutes?: number
+          nemsis_export_target?: string
           retention_policy_years?: number
           session_timeout_minutes?: number
           session_warning_enabled?: boolean
@@ -1844,6 +1846,7 @@ export type Database = {
           grace_window_minutes?: number
           id?: string
           load_time_minutes?: number
+          nemsis_export_target?: string
           retention_policy_years?: number
           session_timeout_minutes?: number
           session_warning_enabled?: boolean

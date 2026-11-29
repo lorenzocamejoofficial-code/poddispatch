@@ -1,3 +1,5 @@
 - Georgia 3.5.0 is a parallel target selected via `resolveNemsisTarget` (unknown → certified 3.5.1); never edit the 3.5.1 exporter/fixtures to serve Georgia — why: the certified path must not regress.
 - `validateGaSubmission` findings are all enforced ERRORs (FATAL prefixed) and contain no patient values; the GA Schematron stays the source of truth — why: blocking parity with GEMSIS, PHI-safe messages.
 - Code values come from the NEMSIS defined lists; destination-code checks run only once a GA facility list is loaded — why: avoid invented codes and false rejections.
+- GA 3.5.0 XML comes only from `buildGaEmsDataSet` (ga/exporter.ts); eCustomConfiguration is copied from GA_StateDataSet.xml seCustomConfiguration (vendored in states/ga) and 3.5.1-only elements are refused; tests validate against vendored tests/nemsis/xsd-3.5.0 — why: state file is the source of truth and 3.5.1 output must not leak into GA submissions.
+- Company target lives in `company_settings.nemsis_export_target` (default/unknown → 3.5.1) — why: Georgia is opt-in per company.

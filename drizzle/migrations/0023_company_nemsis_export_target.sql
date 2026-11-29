@@ -1,0 +1,2 @@
+ALTER TABLE public.company_settings ADD COLUMN IF NOT EXISTS nemsis_export_target text NOT NULL DEFAULT 'nemsis-3.5.1';
+ALTER TABLE public.company_settings ADD CONSTRAINT company_settings_nemsis_export_target_chk CHECK (nemsis_export_target IN ('nemsis-3.5.1','ga-3.5.0'));

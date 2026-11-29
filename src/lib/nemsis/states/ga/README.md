@@ -1,1 +1,1 @@
-Drop Georgia source files here: GA_StateDataSet.xml (parsed by parseGaStateDataset) and the GA facility list (XML via the same parser, or CSV with code,name[,type,county,zip] via parseGaFacilityCsv).
+Official Georgia NEMSIS files fetched from git.nemsis.org (NES/georgia, master): GA_StateDataSet.xml, GA_EMSDataSet.sch.xml (3.5.0.251001CP6_GA260904), GA_Facilities.xlsx. Committed verbatim — do not edit.
