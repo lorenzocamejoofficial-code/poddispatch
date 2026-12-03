@@ -1,62 +1,85 @@
-# History-first timing for the consequence check
+# Money Loop + Half-Built Audit — Phased Plan
 
-Advisory only. No database changes, no writes, no NEMSIS/billing changes. When no history exists, output stays byte-identical.
+## Corrections to the audit (verified this pass)
+- transport-vocabulary.ts: its header still says "Stage 0, not wired", but clinical-transport.ts, claim-readiness.ts, CreatePcrDialog and IntakeAxes import it, and DB triggers mirror it. It is live. Action: fix the stale comment only.
+- NPI checksum: src/lib/npi-luhn.ts already exists and the 837P generator uses it. CompanySignup, OnboardingWizard, BillerPcsPanel and oatest-run still use the loose 10-digit regex.
+- CMS data: cms_zip_locality (42,956 rows) and cms_ambulance_fee_schedule (1,308 rows) are already loaded, and underpayment.ts exists. A6 is "wire up", not "ingest".
+- Company deletion: manage-company `delete`/`archive` are already soft-archive only; physical removal goes through the guarded purge_test_company. Item: verify, don't rebuild.
+- payer_billing_rules exists but is empty, so it is a candidate home for biller-supplied rules.
 
-## (a) What already exists (do not rebuild)
+## External-input gates (nothing below invents these)
+- G1 Biller (Rhonda): document-sufficiency checklist ("complete enough to be affirmed").
+- G2 Biller: CARC/RARC to action mapping.
+- G3 Georgia Medicaid: ambulance crossover payment amount/method.
+- G4 HIH vendor + esMD onboarding: needed only for electronic PA submission (later).
+- G5 Office Ally: eligibility 270/271 credentials/contract.
+- G6 Owner: pricing numbers.
+- G7 Google Maps API key + crew GPS consent policy.
+- G8 Biller/compliance sign-off on the covered origin/destination table (42 CFR 410.40) before it can block anything.
 
-`src/lib/patient-time-prediction.ts` (pure, MIN_SAMPLES = 5, 180-day lookback, newest 20, only completed/ready_for_billing, emergency upgrades excluded):
-- **Trip duration** `tripDurationSamples`: pickup arrival (`at_scene_time` / `in_service_time`) to drop (`dropped_at` / `arrived_dropoff_at`), 5–240 min, split by A / B / all.
-- **A→B turnaround** `turnaroundSamples`: A-leg drop to same-day B-leg patient contact, 60–480 min.
-- `summarize` returns median/p25/p75/confidence (`none` under 5 samples); `suggestTripDuration` (history > plan > 30) and `suggestReturnPickup` (chair + median turnaround > chair + planned chair + buffer).
-- `usePatientTimeStats` loads these per patient, company-scoped, session-cached.
+## Phase 0 — Small cleanups (no gates)
+1. NPI Luhn — FINISH. Replace the remaining regex checks with isLuhnValidNpi (signup, onboarding, BillerPcsPanel, Patients, oatest-run copy). Add tests.
+2. transport-vocabulary — FINISH (comment only).
+3. Company archive/purge — FINISH (verify). Add a regression test that archive never deletes; keep the purge FK-coverage test.
 
-Already used in feasibility (`toFeasibilityLeg` in `src/hooks/useTruckDayFeasibility.ts`):
-- `tripMinutes` = learned median for the leg kind, then `estimated_duration_minutes`, then patient `run_duration_minutes`, then 30. This covers **every existing assigned leg** on the board, the truck badges, truck suggestions and the impact check's existing-run legs (they all reuse `dayLegs.stats`).
-- `predictedReturn` for B legs comes from `suggestReturnPickup` (learned turnaround first), but `evaluateTruckDay` only uses it when the B leg has **no scheduled pickup time**.
+## Phase 1 — Shared document engine (foundation for A1, A2, A3 appeals)
+- New table `patient_documents` (company-scoped RLS): kind (pcs, medical_record, pa_decision, signature), status, signed_at, signer credential, valid_from/until, storage path (private bucket). It reuses document_attachments where possible; audit before adding a column.
+- New table `document_checklists` + `document_checklist_items` (company-scoped, versioned). These hold the configurable sufficiency rules (G1). Ship them empty with "unconfigured" status. There will be no default medical judgment, only the already-coded objective checks: PCS present, signed, dated within 60 days of the run date.
+- Pure evaluator `src/lib/document-sufficiency.ts`: (patient docs, checklist, run date) gives pass/flag/block reasons. It extends pcs-consistency.ts and pre-trip-readiness.ts and does not duplicate them. The half-built "PCS 60-day vs run_date" check is FOLDED IN here.
 
-Not done today:
-- The impact check's **prospective run** is built with `patient_id: null`, so it always gets the 30-min default (or nothing learned).
-- No segment records **which source** it used; the impact card cannot say.
-- The gap between two runs is only the static minimum gap plus the geo floor (facility-to-facility only). No learned gap.
+## Phase 2 — RSNAT PA data model (esMD-ready)
+- Tables: `prior_auth_requests` (patient, supplier/requestor snapshot, status submitted → pending → affirmed/non_affirmed/expired, UTN, decision dates, window start/end, `submission_channel` enum fax|eservices|esmd, `esmd_transaction_id` and `hih_id` nullable), plus `prior_auth_events` (append-only lifecycle).
+- Trip usage comes from the existing rsnat-trip-count helper (exact-count, company-scoped). Rules stay as they are in memory: cap 40/60 days, exclude cancelled/no-show, and a grace of 3 round trips without a PA (confirm the grace wording with the biller before enforcing).
+- 837P: stamp the affirmed UTN in edi-837p-generator.ts (prior-auth REF segment). This is billing-output-affecting, so it gets a flagged review and tests.
 
-## (b) Transport duration for the prospective run
+## Phase 3 — A1 Pre-dispatch gate (UI)
+- Hook into the assignment/dispatch path in Scheduling.tsx and DispatchBoard via one shared `evaluateDispatchDocuments()` (document-sufficiency + PA state).
+- Behavior: objective failures (expired/missing PCS, past grace with no affirmed UTN, over cap) block with an OVERRIDE gate plus audit. Checklist items flag only until the biller marks them blocking (G1).
+- Acceptance tests: a recurring dialysis patient on round trip 4 with no UTN is flagged; an expired or incomplete PCS is flagged.
 
-- Honest blocker: the Scheduling one-off form has no patient field. One-off runs are saved with `patient_id: null` by design, so there is no history to load for them.
-- Plan: keep one-offs on planned → default (unchanged). Add an optional path so that when an intake run *does* carry a `patient_id` (for example from the recurring add-run form, which has a patient picker), its stats are loaded with `usePatientTimeStats` and merged into the stats map passed to `toFeasibilityLeg`. Existing legs already use learned medians; no change there.
-- Decision for you: should the one-off form gain an optional "existing patient" picker? Not included by default.
+## Phase 4 — A2 PA packet + lifecycle UI
+- Packet generator `src/lib/pa-packet.ts` (PDF, reusing claim-review-pdf.ts patterns) for fax or eServices upload by a person. No portal automation.
+- Patient "Prior Auth" tab: status, UTN entry, trips used/remaining, expiry. A daily re-auth reminder extends generate_rsnat_auth_alerts.
+- Later (G4): an esMD sender behind a `PaSubmissionProvider` seam, mirroring CoverageProvider.
 
-## (c) Gaps between consecutive runs
+## Phase 5 — A4 Covered origin/destination + modifiers
+- Modifiers already exist (ambulance-modifier.ts, derive_ambulance_modifier_letter, leg-location-types.ts). CONTINUE: add a pure `covered-od.ts` table of covered pairs per 42 CFR 410.40, cited inline, plus a modifier-to-HCPCS consistency check.
+- It flags first; it becomes a claim blocker only after G8 sign-off. It feeds claim-blockers.ts.
 
-- **A→B turnaround is not a truck gap.** It measures how long the patient sits in the chair; the truck normally leaves and does other work. Using it as the gap between the A and B legs on one truck would be wrong. What it does honestly tell us is when the patient will be ready. Additive use: when a B leg has a scheduled pickup **earlier** than the history-predicted ready time by more than grace, raise a new warning `early-return` ("patient usually ready around X"). This only fires when history exists (confidence not `none`), so no-history output stays identical.
-- **Deadhead between two different runs: no reliable learned signal.** PCR stamps give previous drop → next `in_service`/`at_scene` on the same truck, but that interval mixes driving, waiting, breaks and fuel stops. There is no "left drop-off" or "en route" stamp recorded consistently, and it is not tied to a facility pair. It stays **geo floor → static gap**. Not invented.
+## Phase 6 — A3 Denial routing
+- Table `denial_routing_rules` (company-scoped, with an optional platform default set left empty): CARC/RARC pattern, then action corrected_claim|reopening|redetermination|write_off_review, plus a deadline policy. Populated from G2.
+- Extend classify-denial.ts and DenialRecoveryEngine.tsx to use the table; unmapped codes go to "needs biller mapping". Do not replace either.
+- Clocks: separate timely-filing (12 months from DOS, existing timely-filing logic) and appeal clocks (reopening/redetermination from the remit date, configurable). Redetermination reuses the Phase 1/4 packet.
 
-## (d) Precedence and visibility
+## Phase 7 — A5 Crossover / QMB
+- Extend create-secondary-claim.ts and SecondaryClaimPanel: add a QMB/dual flag sourced from confirmed Coverage review. Expected recovery = lesser-of (coinsurance, Medicaid allowed minus Medicare paid), in integer cents, shown as "estimate pending GA rate" until G3.
+- Hard block: no patient statement or self-pay balance for QMB coinsurance (in claim-blockers and patient billing paths). Tests for the exact cents math.
 
-Per segment, consistently:
+## Phase 8 — A6 Expected payment
+- WIRE the existing CMS tables into underpayment.ts: ZIP → locality/rural, base + mileage, rural adjustments. Use it for expected-payment and underpayment flags only; never write charge_master.
 
-```text
-trip duration : patient history (n >= 5) > planned > default 30
-return ready  : patient turnaround history > planned chair + buffer > none
-gap to next   : geo floor (both ends facilities) > static minimum gap
-```
+## Phase 9 — Fleet maintenance v1 (D)
+- Tables: `fleet_service_schedules` (truck, interval by miles/days, last done), `fleet_service_records`, `fleet_defects` (sourced from failed vehicle_inspections / vehicle_inspection_alerts items, status open → deferred → fixed), and an out-of-service window on trucks (an OOS concept exists in memory; verify the column before adding one).
+- UI: a "Maintenance" tab in TrucksCrews. Due/overdue badges come from the latest odometer in inspections/daily_truck_metrics.
+- OOS feeds truck-suggestion-candidates (exclude) and the optimizer capacity input.
 
-- Add an optional `timingSource` to `FeasibilityLeg` (`{ trip: "history"|"plan"|"default"; n; confidence }`) filled by `toFeasibilityLeg` from the existing `suggestTripDuration` (reused, not reimplemented). Optional field, so existing tests and outputs are unchanged.
-- Add optional `gapSource: "distance" | "default"` on gap/travel conflicts only when a travel floor is in play.
-- Impact card: one small "How times were estimated" line per affected run: "from this patient's history (n trips)", "estimated from distance", "default gap", "default trip length".
+## Phase 10 — Schedule optimization next increment (C)
+- CONTINUE: build a pure "whole-day proposal" `src/lib/board-arranger.ts`: a greedy run-priority ordering over suggestTrucksForRun with OOS-aware capacity. It outputs a proposed assignment diff, read-only, shown as a preview the dispatcher accepts run by run through existing assign paths. No auto-commit.
+
+## Half-built decisions
+- Eligibility 270/271 + discovery — CONTINUE, gated on G5. The Coverage seam already exists; add an OfficeAllyProvider when credentials are available. Keep the live check-eligibility function.
+- SMS direct-send — KILL for now. It's low money impact and PHI/consent heavy, and copy/email covers the need. Remove "Coming Soon" or keep it hidden.
+- PCS 60-day check — FOLD into Phase 1.
+- NPI checksum — FINISH (Phase 0).
+- Live Fleet Map — PARK (keep the code, hide the nav), gated on G7 plus a BAA review for location data.
+- archive/hard-delete — FINISH as verification only (Phase 0); it already works archive-only.
+- transport-vocabulary — FINISH (comment); it's already wired.
+
+## Phase 11 — Pricing (E)
+- Placeholder only: update plan-pricing.ts config once G6 numbers arrive. No price changes before then.
 
 ## Technical details
-
-Files:
-- `src/hooks/useTruckDayFeasibility.ts` — `toFeasibilityLeg` uses `suggestTripDuration` for the same value and sets `timingSource` (~20 LOC).
-- `src/lib/schedule-feasibility.ts` — optional `timingSource` on legs; optional `predictedReady` on B legs; `early-return` warning only when `predictedReady` is set and history-sourced; `gapSource` tag (~45 LOC).
-- `src/lib/intake-impact.ts` — accept optional prospective `patientId` + stats; collect sources into the result (~30 LOC).
-- `src/pages/Scheduling.tsx` — pass through stats for an intake run with a patient (none for one-offs today) (~10 LOC).
-- `src/components/scheduling/IntakeImpactCard.tsx` — source lines (~35 LOC).
-- Tests (synthetic, no PHI): `schedule-feasibility.timing.test.ts` (no history → byte-identical to current output via deep-equal against legacy builder; 4 samples ignored, 5 used; early-return fires only with history; source tags), additions to `intake-impact.test.ts` (prospective patient with history uses median; one-off stays default) (~140 LOC).
-- Total about 280 LOC. All existing feasibility, truck-suggestion and candidate tests must pass unchanged.
-
-## Blockers / risks
-
-1. One-off runs have no patient, so the prospective-run history path is inactive on the only surface the impact card lives on until a patient link exists (decision above).
-2. History is per patient, not per hop: a patient with two different destinations shares one median. Splitting by destination would usually drop below 5 samples; left as is.
-3. Learned deadhead is not derivable from current stamps (see c).
+- Dependency order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8, with 9 → 10 running in parallel after Phase 0.
+- Every new table: company_id, RLS company isolation, explicit grants, queries scoped with getActiveCompanyId/NO_COMPANY, and additive migrations.
+- Money in integer cents. No PHI in logs or URLs; packets live in a private bucket.
+- The NEMSIS/CTA path is untouched throughout.
