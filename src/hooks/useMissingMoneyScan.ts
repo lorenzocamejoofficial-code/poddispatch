@@ -6,6 +6,7 @@ import { secondaryReviewPrompts, patientQualifiesForSecondaryBucket } from "@/li
 import { useAuth } from "@/hooks/useAuth";
 import { useSimulationCompanyState } from "@/hooks/useIsSimulationCompany";
 import { useSimulationSession } from "@/hooks/useSimulationSession";
+import { loadFeeScheduleExpected } from "@/lib/expected-payment-loader";
 
 export interface MissingMoneyItem {
   id: string;
@@ -172,12 +173,16 @@ export function useMissingMoneyScan() {
       // allowed (or what we expected) against what actually arrived.
       const paidShortQuery = applyClaimScope(supabase
         .from("claim_records" as any)
-        .select("id, patient_id, payer_name, payer_type, run_date, status, total_charge, expected_revenue, allowed_amount, amount_paid, patient_responsibility_amount, write_off_amount, adjustment_codes")
+        .select("id, patient_id, payer_name, payer_type, payer_class, run_date, status, total_charge, expected_revenue, allowed_amount, amount_paid, patient_responsibility_amount, write_off_amount, adjustment_codes, hcpcs_codes, origin_zip, odometer_at_scene, odometer_at_destination")
         .eq("status", "paid")
         .gte("run_date", ninetyDaysAgo)
         .limit(500));
       const { data: paidClaims, error: paidShortError } = await paidShortQuery;
       if (paidShortError) throw paidShortError;
+      // Medicare fee-schedule benchmark for claims with no allowed/expected amount (read-only).
+      let feeExpected = new Map<string, number>();
+      try { feeExpected = await loadFeeScheduleExpected((paidClaims ?? []) as any[]); }
+      catch (e) { console.error("Fee schedule benchmark unavailable"); }
 
       // ---- CHECK 4a: Secondary coverage found, awaiting review (not billable yet) ----
       const { data: coverageRows, error: coverageError } = await supabase
@@ -370,9 +375,12 @@ export function useMissingMoneyScan() {
         });
 
       const cat6Items: MissingMoneyItem[] = ((paidClaims ?? []) as any[])
-        .map((c: any) => ({ c, u: evaluateUnderpayment(c) }))
+        .map((c: any) => {
+          const cents = feeExpected.get(c.id);
+          return { c, fee: cents != null, u: evaluateUnderpayment(cents != null ? { ...c, expected_revenue: cents / 100 } : c) };
+        })
         .filter(({ u }) => u.isShort)
-        .map(({ c, u }) => ({
+        .map(({ c, u, fee }) => ({
           id: c.id,
           category: "paid_short" as MissingMoneyCategory,
           patientName: patName(c.patient_id),
@@ -381,7 +389,7 @@ export function useMissingMoneyScan() {
           amount: u.shortfall,
           expectedAmount: u.expectedFromPayer,
           paidAmount: u.paid,
-          note: underpaymentSummaryLine(u),
+          note: fee ? `${underpaymentSummaryLine(u)} (Medicare fee-schedule estimate)` : underpaymentSummaryLine(u),
           denialExplanation: u.reason,
           claimId: c.id,
         }));

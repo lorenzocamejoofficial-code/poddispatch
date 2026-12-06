@@ -3070,6 +3070,197 @@ export type Database = {
           },
         ]
       }
+      fleet_defects: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          description: string
+          fixed_date: string | null
+          id: string
+          inspection_alert_id: string | null
+          notes: string | null
+          reported_date: string
+          status: string
+          truck_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          fixed_date?: string | null
+          id?: string
+          inspection_alert_id?: string | null
+          notes?: string | null
+          reported_date?: string
+          status?: string
+          truck_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          fixed_date?: string | null
+          id?: string
+          inspection_alert_id?: string | null
+          notes?: string | null
+          reported_date?: string
+          status?: string
+          truck_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fleet_defects_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_defects_inspection_alert_id_fkey"
+            columns: ["inspection_alert_id"]
+            isOneToOne: true
+            referencedRelation: "vehicle_inspection_alerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_defects_truck_id_fkey"
+            columns: ["truck_id"]
+            isOneToOne: false
+            referencedRelation: "trucks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fleet_service_records: {
+        Row: {
+          company_id: string
+          cost_cents: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          odometer: number | null
+          performed_by: string | null
+          schedule_id: string | null
+          service_date: string
+          truck_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          cost_cents?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          odometer?: number | null
+          performed_by?: string | null
+          schedule_id?: string | null
+          service_date: string
+          truck_id: string
+        }
+        Update: {
+          company_id?: string
+          cost_cents?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          odometer?: number | null
+          performed_by?: string | null
+          schedule_id?: string | null
+          service_date?: string
+          truck_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fleet_service_records_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_service_records_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "fleet_service_schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_service_records_truck_id_fkey"
+            columns: ["truck_id"]
+            isOneToOne: false
+            referencedRelation: "trucks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fleet_service_schedules: {
+        Row: {
+          active: boolean
+          company_id: string
+          created_at: string
+          id: string
+          interval_days: number | null
+          interval_miles: number | null
+          last_done_date: string | null
+          last_done_odometer: number | null
+          service_name: string
+          truck_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          company_id: string
+          created_at?: string
+          id?: string
+          interval_days?: number | null
+          interval_miles?: number | null
+          last_done_date?: string | null
+          last_done_odometer?: number | null
+          service_name: string
+          truck_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          company_id?: string
+          created_at?: string
+          id?: string
+          interval_days?: number | null
+          interval_miles?: number | null
+          last_done_date?: string | null
+          last_done_odometer?: number | null
+          service_name?: string
+          truck_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fleet_service_schedules_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fleet_service_schedules_truck_id_fkey"
+            columns: ["truck_id"]
+            isOneToOne: false
+            referencedRelation: "trucks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       founding_counter: {
         Row: {
           id: number
@@ -4374,6 +4565,59 @@ export type Database = {
             columns: ["truck_id"]
             isOneToOne: false
             referencedRelation: "trucks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_checklist_status: {
+        Row: {
+          company_id: string
+          id: string
+          item_id: string
+          patient_id: string
+          satisfied: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          id?: string
+          item_id: string
+          patient_id: string
+          satisfied?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          id?: string
+          item_id?: string
+          patient_id?: string
+          satisfied?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_checklist_status_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_checklist_status_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "document_checklist_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_checklist_status_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
             referencedColumns: ["id"]
           },
         ]

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { DenialRoutingCard } from "@/components/billing/DenialRoutingCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -575,6 +576,8 @@ export function DenialRecoveryEngine({ claim, open, onOpenChange, onComplete, on
               <p className="text-xs text-muted-foreground">{translation.action_required}</p>
             )}
           </div>
+
+          <DenialRoutingCard claimId={claim.id} denialCode={claim.denial_code} runDate={claim.run_date} />
 
           <Separator />
 

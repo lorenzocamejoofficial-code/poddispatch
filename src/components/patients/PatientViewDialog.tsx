@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { History, FileText, Truck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CoveragePanel } from "./CoveragePanel";
+import { PriorAuthPanel } from "./PriorAuthPanel";
 import { openClaimTimeline } from "@/components/billing/ClaimTimelineDrawer";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -176,7 +177,7 @@ export function PatientViewDialog({ patient, onOpenChange, initialTab }: Props) 
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="grid grid-cols-4 w-full">
+          <TabsList className="grid grid-cols-5 w-full">
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="trips" className="gap-1">
               <Truck className="h-3.5 w-3.5" /> Trips
@@ -187,6 +188,7 @@ export function PatientViewDialog({ patient, onOpenChange, initialTab }: Props) 
             <TabsTrigger value="coverage" className="gap-1">
               <ShieldCheck className="h-3.5 w-3.5" /> Coverage
             </TabsTrigger>
+            <TabsTrigger value="prior-auth">Prior Auth</TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="flex-1 overflow-y-auto mt-3">
@@ -212,6 +214,9 @@ export function PatientViewDialog({ patient, onOpenChange, initialTab }: Props) 
 
           <TabsContent value="coverage" className="flex-1 overflow-y-auto mt-3">
             {tab === "coverage" && <CoveragePanel patientId={patient.id} />}
+          </TabsContent>
+          <TabsContent value="prior-auth" className="flex-1 overflow-y-auto mt-3">
+            {tab === "prior-auth" && <PriorAuthPanel patientId={patient.id} />}
           </TabsContent>
         </Tabs>
       </DialogContent>

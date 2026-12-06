@@ -70,6 +70,7 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, arrayMove } from "@dnd-kit/sortable";
 import { sortSchedulingLegs } from "@/lib/leg-order";
+import { useDispatchDocGate } from "@/components/scheduling/DispatchDocGateDialog";
 
 // Custom collision: always check pool-droppable first so dragging from a
 // truck back to the pool reliably registers even when sortable items are nearby
@@ -289,6 +290,7 @@ export default function Scheduling() {
 
   // Drag state
   const [activeDragLeg, setActiveDragLeg] = useState<LegDisplay | null>(null);
+  const docGate = useDispatchDocGate();
 
   // Reassignment dialog state
   const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
@@ -1210,7 +1212,8 @@ export default function Scheduling() {
       return;
     }
 
-    // Assign from pool (no dialog needed)
+    // Assign from pool: pre-dispatch document gate first.
+    if (!(await docGate.check(activeLeg as any, selectedDate))) return;
     optimisticUpdateLegs(prev =>
       prev.map(l => l.id === activeId
         ? { ...l, assigned_truck_id: targetTruckId, slot_order: targetLegs.length }
@@ -1264,6 +1267,7 @@ export default function Scheduling() {
 
   return (
     <AdminLayout>
+      {docGate.dialog}
       <div className="space-y-4">
         {/* Week navigation header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

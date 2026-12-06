@@ -30,6 +30,9 @@ import { sortSchedulingLegs } from "@/lib/leg-order";
 import { usePatientTimeStats } from "@/hooks/usePatientTimeStats";
 import { getFeasibilityRefreshKey, useTruckDayFeasibility, useTruckDayLegs, toFeasibilityLeg } from "@/hooks/useTruckDayFeasibility";
 import { suggestTrucksForRun } from "@/lib/truck-suggestion";
+import { useDispatchDocGate } from "@/components/scheduling/DispatchDocGateDialog";
+import { arrangeDay } from "@/lib/board-arranger";
+import { Dialog as PlanDialog, DialogContent as PlanDialogContent, DialogDescription as PlanDialogDescription, DialogHeader as PlanDialogHeader, DialogTitle as PlanDialogTitle } from "@/components/ui/dialog";
 import { buildTruckCandidates, toSuggestionRun } from "@/lib/truck-suggestion-candidates";
 import { presentTruckSuggestions } from "@/lib/truck-suggestion-presentation";
 import { truckRunsPastShift } from "@/lib/truck-shift";
@@ -280,6 +283,7 @@ export function TruckBuilder({ trucks, legs, crews, selectedDate, onRefresh, onE
   const [truckMaxWeight, setTruckMaxWeight] = useState<Map<string, number | null>>(new Map());
   const [truckShifts, setTruckShifts] = useState<Map<string, { start: string | null; end: string | null }>>(new Map());
   const dayLegs = useTruckDayLegs(selectedDate, feasibilityRefreshKey);
+  const docGate = useDispatchDocGate();
   const [overriddenLegIds, setOverriddenLegIds] = useState<Set<string>>(new Set());
 
   // Safety override dialog state
@@ -450,6 +454,28 @@ export function TruckBuilder({ trucks, legs, crews, selectedDate, onRefresh, onE
     return { views, skipped: skippedNoCrew.length, suitableCount: placeableCount };
   }, [suggestFor, trucks, crews, truckServiceLevel, truckEquipmentMap, truckMaxWeight, getCrewCapability, availability, dayLegs]);
 
+  // Whole-day arranger PREVIEW (read-only): the dispatcher accepts each proposal via the normal assign path.
+  const [planOpen, setPlanOpen] = useState(false);
+  const [acceptedPlan, setAcceptedPlan] = useState<Set<string>>(new Set());
+  const dayPlan = useMemo(() => {
+    if (!planOpen) return null;
+    const { candidates } = buildTruckCandidates({
+      trucks: trucks.map((t) => ({ truckId: t.id, service_level: truckServiceLevel.get(t.id), equipment: truckEquipmentMap.get(t.id), max_patient_weight_lbs: truckMaxWeight.get(t.id) ?? null })),
+      crewedTruckIds: new Set(crews.map((c) => c.truck_id)),
+      crewCapability: getCrewCapability,
+      downTruckIds: new Set(availability.map((a) => a.truck_id)),
+      legsByTruck: dayLegs.legsByTruck,
+    });
+    const runs = unassigned.map((l) => {
+      const timing = toFeasibilityLeg({
+        id: l.id, leg_type: l.leg_type, pickup_time: l.pickup_time, estimated_duration_minutes: l.estimated_duration_minutes,
+        patient_id: l.patient_id, oneoff_name: l.patient_name, patient: { first_name: l.patient_name, last_name: "", chair_time: l.chair_time },
+      }, 0, dayLegs.stats, dayLegs.settings);
+      return { run: toSuggestionRun(l, timing), priority: { leg_type: l.leg_type, trip_type: l.trip_type, chair_time: l.chair_time }, pickupMinutes: timing.scheduledPickup ?? null };
+    });
+    return arrangeDay(runs, candidates, dayLegs.buffers);
+  }, [planOpen, unassigned, trucks, crews, truckServiceLevel, truckEquipmentMap, truckMaxWeight, getCrewCapability, availability, dayLegs]);
+
   const suggestionPanelRef = useRef<HTMLDivElement>(null);
   const announcedSuggestionRef = useRef<string | null>(null);
   useEffect(() => {
@@ -498,6 +524,8 @@ export function TruckBuilder({ trucks, legs, crews, selectedDate, onRefresh, onE
 
     // Check safety: BLOCKED requires override before assignment
     const leg = legs.find(l => l.id === legId);
+    // Pre-dispatch document gate (PCS / prior auth / checklist / covered O&D flags).
+    if (leg && !(await docGate.check(leg as any, selectedDate))) return;
     if (leg) {
       const crewCap = getCrewCapability(truckId);
       const equip = truckEquipmentMap.get(truckId);
@@ -524,7 +552,7 @@ export function TruckBuilder({ trucks, legs, crews, selectedDate, onRefresh, onE
     }
 
     await doAssignLeg(truckId, legId);
-  }, [truckLegs, legs, getCrewCapability, truckEquipmentMap]);
+  }, [truckLegs, legs, getCrewCapability, truckEquipmentMap, docGate, selectedDate]);
 
   const doAssignLeg = useCallback(async (truckId: string, legId: string) => {
     const currentSlots = truckLegs(truckId);
@@ -688,10 +716,45 @@ export function TruckBuilder({ trucks, legs, crews, selectedDate, onRefresh, onE
 
   return (
     <section>
+      {docGate.dialog}
+      <PlanDialog open={planOpen} onOpenChange={setPlanOpen}>
+        <PlanDialogContent className="max-w-lg">
+          <PlanDialogHeader>
+            <PlanDialogTitle>Day plan preview</PlanDialogTitle>
+            <PlanDialogDescription>A suggested placement for every unassigned run, most time-critical first. Nothing changes until you assign a run. Each assignment still runs the usual safety and document checks.</PlanDialogDescription>
+          </PlanDialogHeader>
+          <div className="space-y-1.5 max-h-[60vh] overflow-y-auto text-sm">
+            {dayPlan?.proposals.map((p) => {
+              const leg = legs.find((l) => l.id === p.legId);
+              const truck = trucks.find((t) => t.id === p.truckId);
+              const done = acceptedPlan.has(p.legId);
+              return (
+                <div key={p.legId} className="flex items-center justify-between gap-2 rounded border px-2 py-1.5">
+                  <span>{leg?.patient_name} {leg?.leg_type}{leg?.pickup_time ? ` ${leg.pickup_time.slice(0, 5)}` : ""} → <span className="font-medium">{truck?.name}</span></span>
+                  <Button size="sm" className="h-7 text-xs" disabled={done || !leg || !!leg.assigned_truck_id} onClick={async () => {
+                    await assignLeg(p.truckId, p.legId);
+                    setAcceptedPlan((s) => new Set(s).add(p.legId));
+                  }}>{done ? "Sent" : "Assign"}</Button>
+                </div>
+              );
+            })}
+            {dayPlan?.unplaced.map((u) => {
+              const leg = legs.find((l) => l.id === u.legId);
+              return <div key={u.legId} className="rounded border border-dashed px-2 py-1.5 text-xs text-muted-foreground">{leg?.patient_name} {leg?.leg_type}: no truck fits — {u.reason}</div>;
+            })}
+            {dayPlan && !dayPlan.proposals.length && !dayPlan.unplaced.length && <p className="text-muted-foreground">No unassigned runs.</p>}
+          </div>
+        </PlanDialogContent>
+      </PlanDialog>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           Truck Builder
         </h3>
+        {unassigned.length > 0 && (
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { setAcceptedPlan(new Set()); setPlanOpen(true); }}>
+            Preview day plan
+          </Button>
+        )}
         {anyHasHidden && (
           <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => setAllExpanded(!allExpanded)}>
             <ChevronDown className={`h-3 w-3 transition-transform ${allExpanded ? "rotate-180" : ""}`} />

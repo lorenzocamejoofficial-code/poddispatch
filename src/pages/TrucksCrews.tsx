@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { FleetMaintenanceSection } from "@/components/fleet/FleetMaintenanceSection";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { getLocalToday } from "@/lib/local-date";
 import { supabase } from "@/integrations/supabase/client";
@@ -1105,6 +1106,8 @@ export default function TrucksCrews() {
             {trucks.length === 0 && <p className="text-sm text-muted-foreground col-span-full">No trucks yet</p>}
           </div>
         </section>
+
+        <FleetMaintenanceSection trucks={trucks.map((t) => ({ id: t.id, name: t.name }))} />
 
         {/* ── WEEKLY CREW CALENDAR ── */}
         <section>
