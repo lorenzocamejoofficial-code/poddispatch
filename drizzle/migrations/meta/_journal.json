@@ -197,6 +197,13 @@
       "when": 1795981493481,
       "tag": "0027_ga_facilities_city_code_relabel",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796596888976,
+      "tag": "0028_money_loop_foundation",
+      "breakpoints": true
     }
   ]
 }

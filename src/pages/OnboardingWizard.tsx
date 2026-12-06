@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { isValidNpi, NPI_INVALID_MESSAGE } from "@/lib/npi-luhn";
 import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -143,6 +144,7 @@ export default function OnboardingWizard() {
     const errors: Record<string, string> = {};
     if (!company.name.trim()) errors.name = "Company name is required.";
     if (!/^\d{10}$/.test(company.npi_number)) errors.npi_number = "NPI must be exactly 10 digits.";
+    else if (!isValidNpi(company.npi_number)) errors.npi_number = NPI_INVALID_MESSAGE;
     const einDigits = company.ein_number.replace(/\D/g, "");
     if (einDigits.length !== 9) errors.ein_number = "EIN must be exactly 9 digits.";
     if (!company.state_of_operation) errors.state_of_operation = "State of operation is required.";

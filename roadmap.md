@@ -1,7 +1,15 @@
-# Roadmap — Georgia NEMSIS 3.5.0
-- [x] Phase 1: target registry, GA formats, crew rules, pre-submit validator, state dataset/facility loader (pure + tests)
-- [x] Phase 2: per-company export target setting (migration) + 3.5.0 XML emission + authoritative GA state dataset/custom section
-- [x] Phase 3: state-driven GA NEMT PCR capture; assignment guard/flags; company target selector; pre-submit UI with all 16 FATAL + 56 ERROR rules and 3.5.0 XSD (authenticated walkthrough not verified)
-- [x] Phase 4: company-scoped GA facility directory, atomic refresh/import, searchable PCR destination binding, and tests (initializes all 2,950 rows on first Georgia use; authenticated import/readback not verified: temporary test account authentication refused; role-execution database tests require a privileged test connection)
-- State-file discrepancy: OEMS0520, OEMS0682, OEMS0691 exist in the StateDataSet but not the bundled destination assertion; retained and flagged, not bypassed. Updated matching state rules are required before these destinations can finalize.
-- [x] Phase 5: all 326 GA rules run in-app (254 warnings in separate non-blocking units), severity-split report with field links, estimated score ≥95 guidance; destination discrepancies surfaced as warnings. Open: live signed-in run not verified; official GA score formula unpublished; GA test cases 6A/6B not yet generated
+# Roadmap — Money loop (plan in .lovable/plan.md)
+- [x] Phase 0: Luhn NPI on signup/onboarding, SMS button removed, Fleet Map hidden from nav, stale vocabulary note fixed
+- [x] Phase 1 (logic): pre-dispatch document evaluator + tests; checklist table (empty)
+- [x] Phase 2 (data): prior-auth requests/events tables, esMD-ready
+- [x] Phase 6 (logic + data): denial routing table (empty) + routeDenial + tests
+- [ ] Phase 3: wire evaluator into Scheduling/Dispatch assign paths (flag + OVERRIDE)
+- [ ] Phase 4: PA packet PDF + patient Prior Auth tab + re-auth reminders
+- [ ] Phase 2b: stamp affirmed UTN on 837P — CHANGES BILLING OUTPUT, needs approval
+- [ ] Phase 5: covered origin/destination flags (needs compliance sign-off on table before blocking)
+- [ ] Phase 6b: DenialRecoveryEngine UI + rule editor + appeal clocks
+- [ ] Phase 7: crossover/QMB (waits on GA Medicaid amount)
+- [ ] Phase 8: wire CMS fee schedule into underpayment
+- [ ] Phase 9: fleet maintenance v1
+- [ ] Phase 10: whole-day arranger preview
+- Waiting on: biller checklist + CARC/RARC map (Rhonda), GA Medicaid crossover amount, esMD/HIH, Office Ally 270/271, Maps key, pricing numbers

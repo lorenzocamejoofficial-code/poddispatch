@@ -11,7 +11,8 @@
  *    (trip_records.is_emergency_pcr / pcr_type='emergency').
  *  - "private_pay" is a payer, never a transport kind.
  *
- * Stage 0: this module is not wired into any behavior yet.
+ * Wired: used by clinical-transport, claim-readiness, intake and the
+ * normalize_transport_kind DB trigger (keep the SQL mapping in sync).
  * Unknown / ambiguous values return null — never a silent "dialysis" default.
  */
 

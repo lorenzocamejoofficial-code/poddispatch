@@ -249,7 +249,7 @@ export const PAGE_HELP_QA: Record<string, HelpQA> = {
       { q: "What does Email Schedule do?", a: "Sends the formatted run list to one recipient, prefilled from the first assigned crew member with an email. You can change it, for example to a relief driver. Sends are logged in Email Activity." },
       { q: "What is the Backup Share Link?", a: "A one-day, one-truck URL (under /crew/:token) that opens the daily run sheet without login. Use it when a crew member is on a personal device, hasn't been onboarded yet, or has lost access. Each link is for one truck on one day; revoke it to block access early." },
       { q: "Why is a truck missing from the dropdowns?", a: "Trucks marked Out of Service are excluded — you cannot send a schedule for a truck that should not run. Restore the truck in Trucks & Crews to make it selectable." },
-      { q: "Why does the SMS button say Coming Soon?", a: "Direct outbound SMS from the platform is not enabled yet. Use Copy Daily Schedule and paste into your messenger, or use Email Schedule." },
+      { q: "Can I text the schedule to crew?", a: "Direct outbound SMS from the platform is not available. Use Copy and paste into your messenger, or use Send Email." },
       { q: "Can I send tomorrow's schedule today?", a: "Yes. The date picker covers the entire scheduling window (about 13 months out). Crews receive whatever is on the board for that date at the moment you send." },
     ],
   },

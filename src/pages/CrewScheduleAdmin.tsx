@@ -440,9 +440,6 @@ export default function CrewScheduleAdmin() {
                 {scheduleCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {scheduleCopied ? "Copied!" : "Copy"}
               </Button>
-              <Button onClick={() => setSmsComingSoonOpen(true)} disabled={!scheduleTruckId} variant="outline" className="gap-1.5">
-                <Phone className="h-3.5 w-3.5" /> Send SMS
-              </Button>
             </div>
 
             {scheduleTruckId && (

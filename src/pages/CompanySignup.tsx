@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Truck, ArrowLeft, Shield, FileText, Lock } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { US_STATES } from "@/lib/us-states";
+import { isValidNpi, NPI_INVALID_MESSAGE } from "@/lib/npi-luhn";
 import { PCRTooltip } from "@/components/pcr/PCRTooltip";
 import { normalizePhone } from "@/lib/phone";
 
@@ -140,6 +141,7 @@ export default function CompanySignup() {
     if (!npiNumber.trim()) return setError("NPI number is required.");
     if (npiNumber.trim().length !== 10 || !/^\d{10}$/.test(npiNumber.trim()))
       return setError("NPI number must be exactly 10 digits.");
+    if (!isValidNpi(npiNumber.trim())) return setError(NPI_INVALID_MESSAGE);
     const einDigits = einNumber.replace(/\D/g, "");
     if (!einDigits) return setError("EIN (Tax ID) is required.");
     if (einDigits.length !== 9) return setError("EIN must be exactly 9 digits (format XX-XXXXXXX).");
