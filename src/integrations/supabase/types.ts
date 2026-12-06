@@ -7930,6 +7930,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      generate_pa_reauth_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       generate_pcs_expiration_alerts: {
         Args: Record<PropertyKey, never>
         Returns: undefined

@@ -1,3 +1,4 @@
+import { claimModifierFlags } from "@/lib/claim-modifier-flags";
 import { selectClaimUtn } from "@/lib/claim-utn";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { voidClaimsForCancelledTrip, VOIDABLE_CLAIM_STATUSES } from "@/lib/cancel-trip";
@@ -2123,6 +2124,20 @@ export default function BillingAndClaims() {
                                 {issues.length > 3 && (
                                   <li className="text-[10px] text-muted-foreground">+{issues.length - 3} more</li>
                                 )}
+                              </ul>
+                            );
+                          })()}
+                          {(() => {
+                            const flags = claimModifierFlags(claim);
+                            if (!flags.length) return null;
+                            return (
+                              <ul className="mt-1 space-y-0.5" aria-label="Modifier check (advisory)">
+                                {flags.map(f => (
+                                  <li key={f.code} className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-400">
+                                    <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+                                    <span className="truncate">Modifier check: {f.message}</span>
+                                  </li>
+                                ))}
                               </ul>
                             );
                           })()}

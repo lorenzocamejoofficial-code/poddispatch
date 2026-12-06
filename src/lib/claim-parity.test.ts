@@ -24,6 +24,7 @@ import {
   type ProviderInfo,
   type SubmitterInfo,
 } from "@/lib/edi-837p-generator";
+import { selectClaimUtn } from "@/lib/claim-utn";
 
 /** Strip volatile bytes from an 837P payload so two runs made moments apart
  *  are byte-identical when the underlying claim data matches. */
@@ -146,5 +147,33 @@ describe("RSNAT UTN on auto-created claims reaches the 837P", () => {
   });
   it("emits no REF*G1 when no UTN is on the claim", () => {
     expect(generateEDI837P([fixtureClaim()], providerMap, submitter)).not.toContain("REF*G1");
+  });
+});
+
+describe("Prior Auth tab UTN reaches the 837P through selectClaimUtn", () => {
+  const providerMap = new Map([["co-1", provider]]);
+  const affirmed = [{ status: "affirmed", utn: "UTNSYNTHPA00001", window_start: "2026-06-01", window_end: "2026-07-30", decision_at: "2026-05-30T00:00:00Z" }];
+  const structurallyValid = (edi: string, _claim: ClaimForEDI) => {
+    const segs = edi.split("~").map(s => s.trim()).filter(Boolean);
+    const st = segs.findIndex(s => s.startsWith("ST*"));
+    const se = segs.findIndex(s => s.startsWith("SE*"));
+    expect(st).toBeGreaterThanOrEqual(0);
+    expect(Number(segs[se].split("*")[1])).toBe(se - st + 1);
+    expect(segs[0].startsWith("ISA*")).toBe(true);
+    expect(segs[segs.length - 1].startsWith("IEA*")).toBe(true);
+    expect(segs.filter(s => s.startsWith("REF*G1")).length).toBeLessThanOrEqual(1);
+  };
+  it("uses the affirmed request covering the date of service over the chart UTN", () => {
+    const claim = fixtureClaim({ auth_number: selectClaimUtn(affirmed, "2026-07-01", "UTNSYNTHCHART01") });
+    const edi = generateEDI837P([claim], providerMap, submitter);
+    expect(edi).toContain("REF*G1*UTNSYNTHPA00001");
+    expect(edi).not.toContain("UTNSYNTHCHART01");
+    structurallyValid(edi, claim);
+  });
+  it("falls back to the chart UTN when no affirmed request covers the date", () => {
+    const claim = fixtureClaim({ run_date: "2026-08-15", auth_number: selectClaimUtn(affirmed, "2026-08-15", "UTNSYNTHCHART01") });
+    const edi = generateEDI837P([claim], providerMap, submitter);
+    expect(edi).toContain("REF*G1*UTNSYNTHCHART01");
+    structurallyValid(edi, claim);
   });
 });
