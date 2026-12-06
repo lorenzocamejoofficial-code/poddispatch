@@ -28,3 +28,4 @@
 - Leg/trip origin and destination location types come only from `src/lib/leg-location-types.ts` (actual sites + transport kind); unknown sites stay null — why: a hard-coded default produced wrong CMS O/D modifiers, and a blank lets the readiness gate block instead.
 - Coverage checks go via the `CoverageProvider` seam (`_shared/coverage/providers.ts`); COB changes only on a review click — why: Office Ally drops in, no auto-billing.
 - Money-loop rules are data, not code: pre-dispatch docs via `evaluateDispatchDocuments` + company `document_checklist_items`; denials via `routeDenial` + `denial_routing_rules` (unmatched → needs_mapping); RSNAT PA in esMD-ready `prior_auth_requests` — why: biller-owned rules must never be hard-coded.
+- 837P UTN: `selectClaimUtn` (affirmed PA covering DOS, else chart) — why: PA tab is the record.

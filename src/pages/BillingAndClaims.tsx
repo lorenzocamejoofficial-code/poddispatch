@@ -1,3 +1,4 @@
+import { selectClaimUtn } from "@/lib/claim-utn";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { voidClaimsForCancelledTrip, VOIDABLE_CLAIM_STATUSES } from "@/lib/cancel-trip";
 import { useSearchParams, Link } from "react-router-dom";
@@ -613,6 +614,22 @@ export default function BillingAndClaims() {
     return null;
   };
 
+  // Loads affirmed Prior Auth tab requests (company-scoped) onto each trip for UTN selection.
+  const attachAffirmedAuths = async (trips: any[], companyId: string) => {
+    const patientIds = [...new Set(trips.map(t => t.patient_id).filter(Boolean))];
+    if (!patientIds.length) return;
+    const { data, error } = await supabase
+      .from("prior_auth_requests")
+      .select("patient_id, status, utn, window_start, window_end, decision_at")
+      .eq("company_id", companyId)
+      .eq("status", "affirmed")
+      .in("patient_id", patientIds);
+    if (error) { toast.error("Prior authorizations could not be loaded; claims will use the chart UTN."); return; }
+    const byPatient = new Map<string, any[]>();
+    for (const r of data ?? []) byPatient.set(r.patient_id, [...(byPatient.get(r.patient_id) ?? []), r]);
+    for (const t of trips) t.affirmed_auths = byPatient.get(t.patient_id) ?? [];
+  };
+
   // Supports oneoff runs by falling back to scheduling_legs oneoff fields
   const buildClaimFromTrip = (t: any, existingClaim?: any) => {
     const leg = t.leg as any;
@@ -749,8 +766,8 @@ export default function BillingAndClaims() {
         origin_zip: extractZip(t.pickup_location),
         destination_zip: extractZip(t.destination_location),
         patient_sex: t.patient?.sex ?? (isOneoff ? leg?.oneoff_sex : null) ?? null,
-        // Prefer RSNAT UTN; emit REF*G1 whenever a UTN is on file (independent of generic auth_required toggle).
-        auth_number: t.patient?.prior_auth_utn ?? null,
+        // Affirmed Prior Auth tab UTN covering the DOS wins; chart UTN is the fallback.
+        auth_number: selectClaimUtn(t.affirmed_auths, t.run_date, t.patient?.prior_auth_utn),
       },
     };
   };
@@ -865,6 +882,7 @@ export default function BillingAndClaims() {
       toast.info("No matching trip records found");
       return;
     }
+    await attachAffirmedAuths(trips as any[], refreshCompanyId);
 
     const tripMap = new Map((trips as any[]).map((t: any) => [t.id, t]));
     let upgraded = 0;
@@ -969,6 +987,7 @@ export default function BillingAndClaims() {
       .in("id", candidates.map(c => c.trip_id));
 
     if (!trips?.length) return;
+    await attachAffirmedAuths(trips as any[], companyId);
     const tripMap = new Map((trips as any[]).map((t: any) => [t.id, t]));
 
     const promoteIds: string[] = [];
@@ -1052,6 +1071,7 @@ export default function BillingAndClaims() {
       .eq("pcr_status", "submitted");
 
     if (!trips?.length) { toast.info("No new trips ready for billing"); return; }
+    await attachAffirmedAuths(trips as any[], syncCompanyId);
 
     const { data: existing } = await supabase.from("claim_records" as any).select("trip_id, patient_id, run_date, status").eq("company_id", syncCompanyId);
     const existingTripIds = new Set((existing ?? []).map((e: any) => e.trip_id).filter(Boolean));
