@@ -35,7 +35,7 @@ function Clock({ label, due }: { label: string; due: string | null }) {
 async function loadRules(companyId: string): Promise<(DenialRoutingRule & { active: boolean })[]> {
   const { data, error } = await supabase.from("denial_routing_rules").select("id, carc, rarc, action, deadline_days, active").eq("company_id", companyId).order("carc");
   if (error) throw error;
-  return (data ?? []) as any;
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, carc: r.carc, rarc: r.rarc, action: r.action, deadlineDays: r.deadline_days, active: r.active }));
 }
 
 export function DenialRoutingCard({ claimId, denialCode, runDate }: { claimId: string; denialCode: string | null; runDate: string }) {
@@ -117,7 +117,7 @@ export function DenialRulesEditor({ open, onOpenChange }: { open: boolean; onOpe
           {(data?.rules ?? []).filter((r) => r.active).map((r) => (
             <div key={r.id} className="flex items-center justify-between text-sm border rounded px-2 py-1">
               <span className="font-mono">{r.carc}{r.rarc ? ` + ${r.rarc}` : ""}</span>
-              <span>{ACTION_LABEL[r.action]}{r.deadline_days ? ` · ${r.deadline_days}d` : ""}</span>
+              <span>{ACTION_LABEL[r.action]}{r.deadlineDays ? ` · ${r.deadlineDays}d` : ""}</span>
               <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Turn off rule" onClick={() => remove(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
