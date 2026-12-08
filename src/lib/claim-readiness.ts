@@ -11,7 +11,7 @@
  */
 import { parseAddressString, timelyFilingDays, type ClaimForEDI } from "./edi-837p-generator";
 import type { PayerResolution } from "./payer-directory-lookup";
-import { locationTypeCode } from "./ambulance-modifier";
+import { locationTypeCode, dialysisSubtypeUnconfirmed } from "./ambulance-modifier";
 import { isValidMbi } from "./mbi";
 import { normalizeTransportKind } from "./transport-vocabulary";
 import { evaluatePcsConsistency } from "./pcs-consistency";
@@ -733,6 +733,24 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
   const dialysisFixPath = claim.trip_id
     ? `/pcr?tripId=${claim.trip_id}&mode=qa-fix&focus=facility`
     : (claim.id ? `/billing?claimId=${claim.id}&focus=facility` : undefined);
+  // Dialysis with no known hospital-based/freestanding status bills as
+  // freestanding J by default. Never a block — ask the biller to confirm.
+  for (const [field, type, meta] of [
+    ["origin_type", claim.origin_type, claim.origin_facility_meta],
+    ["destination_type", claim.destination_type, claim.destination_facility_meta],
+  ] as const) {
+    if (dialysisSubtypeUnconfirmed(type, meta)) {
+      issues.push({
+        field,
+        severity: "warn",
+        stage: "biller",
+        message:
+          "Dialysis site billed as freestanding (J) because the facility's hospital-based/freestanding status isn't on file — confirm J vs G.",
+        fixPath: "/facilities",
+        fixLabel: "Open facilities",
+      });
+    }
+  }
   if (sideIsDialysis(claim.origin_type, claim.origin_facility_meta)) {
     if (resolveSide(claim.origin_type, claim.origin_facility_meta) === "D") {
       issues.push({

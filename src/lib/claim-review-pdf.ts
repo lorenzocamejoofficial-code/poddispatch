@@ -46,7 +46,7 @@ const HCPCS_DESCRIPTIONS: Record<string, string> = {
 /** Modifier letters used in the ambulance origin/dest modifier pair (HCPCS
  *  modifier slot 1). Mirrors edi-837p-generator locationTypeCode(). */
 const LOCATION_CODE_TABLE: Record<string, string> = {
-  D: "Diagnostic or therapeutic site (incl. freestanding dialysis when subtype unknown)",
+  D: "Diagnostic or therapeutic site (other than dialysis)",
   E: "Residential, domiciliary, custodial facility (other than 1819 SNF)",
   G: "Hospital-based dialysis facility",
   H: "Hospital",

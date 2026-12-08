@@ -29,3 +29,4 @@
 - Coverage checks go via the `CoverageProvider` seam (`_shared/coverage/providers.ts`); COB changes only on a review click — why: Office Ally drops in, no auto-billing.
 - Money-loop rules are data, not code: pre-dispatch docs via `evaluateDispatchDocuments` + company `document_checklist_items`; denials via `routeDenial` + `denial_routing_rules` (unmatched → needs_mapping); RSNAT PA in esMD-ready `prior_auth_requests` — why: biller-owned rules must never be hard-coded.
 - 837P UTN: `selectClaimUtn` (affirmed PA covering DOS, else chart) — why: PA tab is the record.
+- Dialysis O/D letters come only from `locationTypeCode` (G/J, never D; unknown subtype → J and `dialysisSubtypeUnconfirmed` drives the biller flag); `derive_ambulance_modifier_letter` in SQL mirrors it, and the Billing board passes facility meta via `matchDialysisFacilityMeta` — why: a bare dialysis type billed D and board/emitter letters disagreed.

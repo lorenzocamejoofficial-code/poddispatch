@@ -3,7 +3,7 @@
  *
  * CMS ambulance origin/destination modifiers (Medicare Claims Processing
  * Manual, Pub. 100-04, Ch. 15 §30.A) must describe the ACTUAL pickup and
- * drop-off sites (R residence, D/G/J dialysis, H hospital, N SNF, P physician
+ * drop-off sites (R residence, G/J dialysis, D other diagnostic/therapeutic, H hospital, N SNF, P physician
  * office, ...). A wrong letter is a wrong claim, so these helpers never guess:
  * when a site cannot be identified they return null and the claim readiness
  * gate blocks on the missing type instead of billing a wrong modifier.
@@ -30,8 +30,8 @@ export function deriveFacilityLocationType(
     }
     return inferred;
   }
-  // A dialysis run's treatment site is by definition a dialysis facility (D;
-  // G/J are resolved later from facility metadata). Every other kind stays
+  // A dialysis run's treatment site is by definition a dialysis facility (G/J
+  // from facility metadata; freestanding J when the subtype is unknown). Every other kind stays
   // blank so the gate asks for the real type.
   return normalizeTransportKind(transportType ?? "") === "dialysis" ? "Dialysis Facility" : null;
 }

@@ -119,15 +119,24 @@ function isLuhnValidNpi(raw: string): boolean {
 // ── Normalizers ──────────────────────────────────────────────────────────────
 const ORIGIN_DEST_MAP: Record<string, string> = {
   R: "residence", residence: "residence", home: "residence",
-  D: "dialysis", dialysis: "dialysis",
+  D: "dialysis", dialysis: "dialysis", J: "dialysis", G: "dialysis",
   H: "hospital", hospital: "hospital",
   N: "snf", snf: "snf", nursing_home: "snf",
   S: "scene", scene: "scene",
   P: "physician_office", physician_office: "physician_office",
 };
-function normLoc(v: any): string {
+function normLoc(v: any, transport?: string): string {
   const k = String(v ?? "").trim();
-  return ORIGIN_DEST_MAP[k] ?? ORIGIN_DEST_MAP[k.toUpperCase()] ?? "residence";
+  const mapped = ORIGIN_DEST_MAP[k] ?? ORIGIN_DEST_MAP[k.toUpperCase()] ?? "residence";
+  // "D" on a non-dialysis run (e.g. wound care) is a diagnostic/therapeutic
+  // site, not dialysis — dialysis itself always bills J or G, never D.
+  if (mapped === "dialysis" && transport && transport !== "dialysis") return "Diagnostic or Therapeutic Site";
+  return mapped;
+}
+// CMS letter for a seeded side; dialysis uses the chosen facility's subtype.
+function seedLetter(type: string, dialysisLetter: string): string {
+  if (type === "dialysis") return dialysisLetter;
+  return ({ residence: "R", hospital: "H", snf: "N", scene: "S", physician_office: "P" } as Record<string, string>)[type] ?? "D";
 }
 const TRANSPORT_MAP: Record<string, string> = {
   bls: "outpatient", als: "outpatient", emergency: "outpatient",
@@ -368,7 +377,7 @@ Deno.serve(async (req) => {
     const [{ data: templates }, { data: facilities }] = await Promise.all([
       admin.from("patients").select("*")
         .eq("company_id", LORENZO_TEST_COMPANY_ID).eq("is_template", true).limit(20),
-      admin.from("facilities").select("id, name, facility_type, address")
+      admin.from("facilities").select("id, name, facility_type, dialysis_subtype, address")
         .eq("company_id", LORENZO_TEST_COMPANY_ID).eq("is_simulated", false).limit(30),
     ]);
     const truck = pre.raw.trucks.find((t: any) =>
@@ -403,14 +412,33 @@ Deno.serve(async (req) => {
     if (!rateSeed.ok) return await recordFailure("seeding", `charge master seed failed: ${rateSeed.error}`);
 
     // Build the leg
-    const originType = normLoc(tplData.leg?.origin_type ?? scenario.origin_modifier);
-    const destType = normLoc(tplData.leg?.destination_type ?? scenario.destination_modifier);
-    const transportType = normTransport(tplData.leg?.transport_type ?? scenario.transport_type);
+    const transportType = normTransport(tplData.leg?.transport_type ?? tplData.leg?.trip_type ?? scenario.transport_type);
+    const originType = normLoc(tplData.leg?.origin_type ?? scenario.origin_modifier, transportType);
+    const destType = normLoc(tplData.leg?.destination_type ?? scenario.destination_modifier, transportType);
     const serviceLevel = (tplData.pcr?.service_level ?? tplData.leg?.service_level ?? scenario.transport_type ?? "BLS").toString().toUpperCase();
     const originFac = facilities[0];
     const destFac = facilities[Math.min(1, facilities.length - 1)];
-    const pickupAddr = originFac.address ?? "100 Test St, Atlanta, GA 30301";
-    const dropoffAddr = destFac.address ?? "200 Test Ave, Atlanta, GA 30302";
+    let pickupAddr = originFac.address ?? "100 Test St, Atlanta, GA 30301";
+    let dropoffAddr = destFac.address ?? "200 Test Ave, Atlanta, GA 30302";
+
+    // Dialysis scenarios: put a real dialysis facility with a known subtype on
+    // the dialysis side so the claim bills RJ/RG (freestanding J preferred to
+    // match the scenario's expected modifiers), and a residence on the other.
+    let seedModifiers: string[] | null = null;
+    if (originType === "dialysis" || destType === "dialysis") {
+      const known = (facilities as any[]).filter((f) =>
+        f.facility_type === "dialysis" && (f.dialysis_subtype === "freestanding" || f.dialysis_subtype === "hospital_based"));
+      const dialysisFac = known.find((f) => f.dialysis_subtype === "freestanding") ?? known[0];
+      if (!dialysisFac) {
+        return await recordFailure("preconditions", "No dialysis facility with a hospital-based/freestanding subtype exists — add one on the Facilities page");
+      }
+      const dialysisLetter = dialysisFac.dialysis_subtype === "hospital_based" ? "G" : "J";
+      const facLoc = dialysisFac.address ? `${dialysisFac.name} ${dialysisFac.address}` : dialysisFac.name;
+      const homeLoc = "100 Test St, Atlanta, GA 30301";
+      pickupAddr = originType === "dialysis" ? facLoc : homeLoc;
+      dropoffAddr = destType === "dialysis" ? facLoc : homeLoc;
+      seedModifiers = [seedLetter(originType, dialysisLetter) + seedLetter(destType, dialysisLetter)];
+    }
 
     const legPayload = {
       patient_id: patient.id,
@@ -498,7 +526,7 @@ Deno.serve(async (req) => {
       primary_payer: desiredPayer,
       member_id: patient.member_id ?? `OATEST${Math.floor(Math.random()*1e8)}`,
       hcpcs_codes: scenario.expected_hcpcs ? [scenario.expected_hcpcs] : [],
-      hcpcs_modifiers: scenario.expected_modifiers ?? [],
+      hcpcs_modifiers: seedModifiers ?? scenario.expected_modifiers ?? [],
     };
 
     const { data: trip, error: tripErr } = await admin
@@ -519,6 +547,14 @@ Deno.serve(async (req) => {
     await new Promise(r => setTimeout(r, 400));
     const { data: claim } = await admin
       .from("claim_records").select("*").eq("trip_id", trip.id).maybeSingle();
+
+    // The database pre-fill only knows the facility by exact name; keep the
+    // seeded dialysis claim on the facility-resolved pair (matters for G).
+    if (claim && seedModifiers && (claim.hcpcs_modifiers?.[0] ?? null) !== seedModifiers[0]) {
+      const { error: modErr } = await admin.from("claim_records")
+        .update({ hcpcs_modifiers: seedModifiers }).eq("id", claim.id).eq("company_id", LORENZO_TEST_COMPANY_ID);
+      if (modErr) return await recordFailure("seeding", `dialysis modifier update failed: ${modErr.message}`, { trip_id: trip.id });
+    }
 
     if (!claim) {
       // Look up failure record from claim_creation_failures if any
@@ -639,7 +675,10 @@ Deno.serve(async (req) => {
         control: `OA${runId.slice(0, 8)}`.toUpperCase(),
         charge,
         hcpcs: sc.expected_hcpcs ?? (claim.hcpcs_codes?.[0]) ?? "A0428",
-        modifiers: sc.expected_modifiers ?? claim.hcpcs_modifiers ?? [],
+        // Dialysis claims carry the facility-resolved pair (RJ/RG) on the claim itself.
+        modifiers: (/dialysis/i.test(`${claim.origin_type ?? ""} ${claim.destination_type ?? ""}`) && claim.hcpcs_modifiers?.length)
+          ? claim.hcpcs_modifiers
+          : (sc.expected_modifiers ?? claim.hcpcs_modifiers ?? []),
         icd10: claim.icd10_codes ?? ["R53.1"],
         service_date: claim.run_date as string,
         loaded_miles: (claim.mileage_charge ? Math.round((claim.mileage_charge as number) / 7) : 0),

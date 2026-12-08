@@ -11,8 +11,14 @@
  *   1. facilityMeta.facility_type === 'dialysis':
  *        hospital_based → G
  *        freestanding   → J
- *        unknown / null → D   (preserves pre-pass-2 no-regression behavior)
+ *        unknown / null → explicit type string if it names the subtype, else J
  *   2. Fallback: substring match on the legacy `type` string.
+ *
+ * DIALYSIS NEVER RESOLVES TO D. A dialysis side (bare "dialysis" type string
+ * or a dialysis facility) is G or J; when the subtype is unknown it defaults
+ * to freestanding J and `dialysisSubtypeUnconfirmed()` reports it so billers
+ * are asked to confirm J vs G. D is only a non-dialysis diagnostic or
+ * therapeutic site (e.g. wound care).
  *
  * SINGLE-WRITER CONTRACT
  * ----------------------
@@ -42,14 +48,49 @@ export type FacilityMetaForModifier = {
 } | null | undefined;
 
 /** Resolve a single-letter CMS ambulance origin/destination modifier code. */
+/** G/J when a type string itself names the dialysis subtype, else null. */
+function explicitDialysisLetter(type: string | null | undefined): "G" | "J" | null {
+  const t = String(type ?? "").trim().toLowerCase();
+  if (!t.includes("dialysis")) return null;
+  // "Non-Hospital-Based" must be tested before "Hospital-Based" (substring).
+  if (
+    t.includes("non-hospital") || t.includes("non hospital") ||
+    t.includes("freestanding") || t.includes("free-standing") || t.includes("free standing")
+  ) return "J";
+  if (t.includes("hospital-based") || t.includes("hospital based")) return "G";
+  return null;
+}
+
+const isDialysisMeta = (m: FacilityMetaForModifier) =>
+  String(m?.facility_type ?? "").trim().toLowerCase() === "dialysis";
+const knownSubtype = (m: FacilityMetaForModifier) =>
+  m?.dialysis_subtype === "hospital_based" || m?.dialysis_subtype === "freestanding";
+
+/** True when this side of the trip is a dialysis site (type string or facility). */
+export function isDialysisSide(type: string | null | undefined, facilityMeta?: FacilityMetaForModifier): boolean {
+  return isDialysisMeta(facilityMeta) || String(type ?? "").toLowerCase().includes("dialysis");
+}
+
+/**
+ * True when a dialysis side has no known hospital-based/freestanding status,
+ * so locationTypeCode() fell back to the freestanding J default. Billers
+ * should confirm J vs G on the facility record.
+ */
+export function dialysisSubtypeUnconfirmed(type: string | null | undefined, facilityMeta?: FacilityMetaForModifier): boolean {
+  if (!isDialysisSide(type, facilityMeta)) return false;
+  if (isDialysisMeta(facilityMeta) && knownSubtype(facilityMeta)) return false;
+  return explicitDialysisLetter(type) === null;
+}
+
 export function locationTypeCode(
   type: string | null,
   facilityMeta?: FacilityMetaForModifier,
 ): string {
-  if (facilityMeta?.facility_type === "dialysis") {
-    if (facilityMeta.dialysis_subtype === "hospital_based") return "G";
-    if (facilityMeta.dialysis_subtype === "freestanding") return "J";
-    return "D"; // unknown / null — preserves no-regression behavior
+  if (isDialysisMeta(facilityMeta)) {
+    if (facilityMeta!.dialysis_subtype === "hospital_based") return "G";
+    if (facilityMeta!.dialysis_subtype === "freestanding") return "J";
+    // Subtype unknown: never D. An explicit type string decides, else J.
+    return explicitDialysisLetter(type) ?? "J";
   }
   if (!type || !type.trim()) {
     throw new Error(
@@ -65,12 +106,12 @@ export function locationTypeCode(
   // E — Hospital emergency room (check BEFORE generic "hospital").
   if (t.includes("emergency room") || t.includes("hospital er") || t === "er") return "E";
 
-  // G / J — explicit dialysis subtype strings (facilityMeta path already handled above).
-  if (t.includes("hospital-based dialysis") || t.includes("hospital based dialysis")) return "G";
-  if (t.includes("freestanding dialysis")) return "J";
+  // G / J — dialysis never resolves to D. Explicit subtype string decides;
+  // a bare "dialysis" defaults to freestanding J (see dialysisSubtypeUnconfirmed).
+  if (t.includes("dialysis")) return explicitDialysisLetter(t) ?? "J";
 
-  // D — Diagnostic/therapeutic site, incl. generic dialysis when subtype unknown.
-  if (t.includes("dialysis") || t.includes("diagnostic") || t.includes("therapeutic")) return "D";
+  // D — Diagnostic/therapeutic site other than dialysis.
+  if (t.includes("diagnostic") || t.includes("therapeutic")) return "D";
 
   // H — Hospital (general, inpatient, outpatient). Must come AFTER ER check.
   if (t.includes("hospital")) return "H";

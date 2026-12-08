@@ -1,4 +1,5 @@
 import { claimModifierFlags } from "@/lib/claim-modifier-flags";
+import { matchDialysisFacilityMeta } from "@/lib/dialysis-facility-meta";
 import { selectClaimUtn } from "@/lib/claim-utn";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { voidClaimsForCancelledTrip, VOIDABLE_CLAIM_STATUSES } from "@/lib/cancel-trip";
@@ -300,14 +301,17 @@ export default function BillingAndClaims() {
 
     const patientIds = [...new Set(((claimRows ?? []) as any[]).map((c: any) => c.patient_id).filter(Boolean))];
     const tripIds = [...new Set(((claimRows ?? []) as any[]).map((c: any) => c.trip_id).filter(Boolean))];
-    const [{ data: pRows }, { data: tripRows }] = await Promise.all([
+    const [{ data: pRows }, { data: tripRows }, { data: dialysisFacRows }] = await Promise.all([
       patientIds.length > 0
         ? supabase.from("patients").select("id, first_name, last_name, dob, sex, primary_payer, member_id, pickup_address, secondary_payer, secondary_member_id, secondary_payer_id, pcs_on_file, pcs_signed_date, pcs_expiration_date, prior_auth_utn, prior_auth_period_start, prior_auth_period_end, standing_order, recurrence_days, hospice_enrolled, hospice_election_date, terminal_illness_icd").in("id", patientIds)
         : Promise.resolve({ data: [] }),
       tripIds.length > 0
-        ? supabase.from("trip_records" as any).select("id, leg_id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, updated_at, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name)").in("id", tripIds)
+        ? supabase.from("trip_records" as any).select("id, leg_id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, updated_at, pickup_location, destination_location, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name)").in("id", tripIds)
         : Promise.resolve({ data: [] }),
+      // Dialysis facilities (active company only) so cards resolve G/J from the facility record, like the 837P.
+      supabase.from("facilities" as any).select("name, address, facility_type, dialysis_subtype").eq("company_id", scopedCompanyId).eq("facility_type", "dialysis"),
     ]);
+    const dialysisFacs = ((dialysisFacRows ?? []) as any[]);
 
     const pMap = new Map((pRows ?? []).map((p: any) => [p.id, {
       name: `${p.first_name} ${p.last_name}`,
@@ -349,6 +353,8 @@ export default function BillingAndClaims() {
           patient_address: patData?.pickup_address ?? null,
           member_id: c.member_id ?? patData?.member_id ?? null,
           payer_name: c.payer_name ?? patData?.primary_payer ?? c.payer_type ?? null,
+          origin_facility_meta: matchDialysisFacilityMeta(tripData?.pickup_location, dialysisFacs),
+          destination_facility_meta: matchDialysisFacilityMeta(tripData?.destination_location, dialysisFacs),
           trip_loaded_miles: tripData?.loaded_miles ?? null,
           trip_signature: tripData?.signature_obtained ?? false,
           trip_pcs: tripData?.pcs_attached ?? false,
