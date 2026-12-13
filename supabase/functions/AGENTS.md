@@ -1,0 +1,1 @@
+- Resolve the caller with `getCallerUserId` from `_shared/auth-user.ts` (auth.getUser), never `auth.getClaims` — why: getClaims is missing on the pinned supabase-js versions and crashed at runtime.

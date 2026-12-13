@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { ONBOARDING_STEP_ROUTES } from "@/lib/onboarding-routes";
 import { US_STATES } from "@/lib/us-states";
 import {
   Building2, DollarSign, Truck, Users, UserPlus, Hospital,
@@ -33,7 +34,7 @@ const STEPS = [
     description: "Confirm your charge master rates by payer.",
     blurb: "Confirm base rate and mileage rate for each payer type you actually bill (based on your signup payer mix). We'll auto-complete this step once every billed payer has base and mileage rates set and confirmed.",
     cta: "Go to Charge Master",
-    route: "/billing?tab=charge-master",
+    route: ONBOARDING_STEP_ROUTES.rates,
     progressKey: "step_rates_verified" as const,
   },
   {
@@ -42,7 +43,7 @@ const STEPS = [
     description: "Set up at least one operational truck.",
     blurb: "Trucks are required to dispatch runs. You can manage equipment flags, vehicle IDs, and inspections from the Trucks page.",
     cta: "Go to Trucks & Crews",
-    route: "/trucks",
+    route: ONBOARDING_STEP_ROUTES.trucks,
     progressKey: "step_trucks_added" as const,
   },
   {
@@ -51,7 +52,7 @@ const STEPS = [
     description: "Invite at least one dispatcher, biller, or crew member.",
     blurb: "Add team members from the Employees page. Each invite is sent by email and creates a profile they can sign in with.",
     cta: "Go to Employees",
-    route: "/employees",
+    route: ONBOARDING_STEP_ROUTES.team,
     progressKey: "step_team_invited" as const,
   },
   {
@@ -60,7 +61,7 @@ const STEPS = [
     description: "Add the dialysis centers, hospitals, or nursing facilities your patients travel to.",
     blurb: "Patients need a drop-off destination. Add at least one facility so you can assign it when creating patients.",
     cta: "Go to Facilities",
-    route: "/facilities",
+    route: ONBOARDING_STEP_ROUTES.facility,
     progressKey: "step_facility_added" as const,
   },
   {
@@ -69,7 +70,7 @@ const STEPS = [
     description: "Create a patient record so you can schedule a run.",
     blurb: "On the Patients page, start with Discover Coverage (find every active policy) and Verify Insurance (confirm eligibility) — both live as buttons next to Add Patient. Once coverage is confirmed, add the patient with demographics, PCS docs, ICD-10 codes, and standing orders.",
     cta: "Go to Patients",
-    route: "/patients",
+    route: ONBOARDING_STEP_ROUTES.patients,
     progressKey: "step_patients_added" as const,
   },
 ];
@@ -240,6 +241,23 @@ export default function OnboardingWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCompanyId, progress.step_rates_verified]);
 
+  // Persist completion; never leave the wizard on a failed write, or the
+  // owner would be bounced straight back here.
+  const finishWizard = async (): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from("migration_settings")
+      .update({ wizard_completed: true } as any)
+      .eq("company_id", activeCompanyId!)
+      .select("wizard_completed");
+    if (error || !(data ?? []).length) {
+      console.error("[onboarding] Failed to persist wizard_completed:", error?.message ?? "no row updated");
+      toast.error("Could not finish setup — your progress was not saved. Please try again.");
+      return false;
+    }
+    await refreshWizardStatus();
+    return true;
+  };
+
   // ---------- Render ----------
   if (progress.loading) {
     return (
@@ -281,15 +299,13 @@ export default function OnboardingWizard() {
               </div>
               <div className="flex flex-col gap-2 pt-4 border-t">
                 <Button onClick={async () => {
-                  await supabase.from("migration_settings").update({ wizard_completed: true } as any).eq("company_id", activeCompanyId!);
-                  await refreshWizardStatus();
+                  if (!(await finishWizard())) return;
                   navigate("/trucks");
                 }} className="gap-2">
                   Assign Crews to Trucks <ArrowRight className="h-4 w-4" />
                 </Button>
                 <Button variant="outline" onClick={async () => {
-                  await supabase.from("migration_settings").update({ wizard_completed: true } as any).eq("company_id", activeCompanyId!);
-                  await refreshWizardStatus();
+                  if (!(await finishWizard())) return;
                   navigate("/owner-dashboard");
                 }}>
                   View Owner Dashboard

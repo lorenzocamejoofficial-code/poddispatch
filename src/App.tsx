@@ -1,4 +1,5 @@
 import { useEffect, lazy, Suspense } from "react";
+import { ONBOARDING_REACHABLE_PATHS, type OnboardingReachablePath } from "@/lib/onboarding-routes";
 import { Toaster } from "@/components/ui/toaster";
 import { toast } from "@/hooks/use-toast";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -218,6 +219,20 @@ function PaymentResultHandler() {
   return null;
 }
 
+/**
+ * Pages reachable while the setup wizard is incomplete. The path list lives in
+ * src/lib/onboarding-routes.ts (tested against the wizard's step buttons); the
+ * Record type forces a page for every listed path.
+ */
+const ONBOARDING_PAGES: Record<OnboardingReachablePath, JSX.Element> = {
+  "/patients": <Patients />,
+  "/trucks": <TrucksCrews />,
+  "/employees": <Employees />,
+  "/facilities": <FacilitiesPage />,
+  "/billing": <BillingAndClaims />,
+  "/settings": <AdminSettings />,
+};
+
 function AppRoutes() {
   const { user, role, loading, membershipLoaded, isSystemCreator, onboardingStatus, activeCompanyId, subscriptionStatus, wizardCompleted, passwordRecoveryMode, needsCompanySelection } = useAuth();
   const location = useLocation();
@@ -371,11 +386,9 @@ function AppRoutes() {
             listener auto-detects completion when the user returns.
             DO NOT remove these without also redesigning the wizard CTAs.
           */}
-          <Route path="/patients" element={<Patients />} />
-          <Route path="/trucks" element={<TrucksCrews />} />
-          <Route path="/employees" element={<Employees />} />
-          <Route path="/billing" element={<BillingAndClaims />} />
-          <Route path="/settings" element={<AdminSettings />} />
+          {ONBOARDING_REACHABLE_PATHS.map((path) => (
+            <Route key={path} path={path} element={ONBOARDING_PAGES[path]} />
+          ))}
           <Route path="/legal" element={<LegalPage />} />
           <Route path="*" element={<Navigate to="/onboarding" replace />} />
         </Routes>

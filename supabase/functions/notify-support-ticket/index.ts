@@ -2,6 +2,7 @@
 // when a new support ticket is submitted. Invoked by the client right after
 // the support_tickets row is inserted.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getCallerUserId } from "../_shared/auth-user.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { sendViaResend } from "../_shared/send-via-resend.ts";
 
@@ -21,8 +22,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: authHeader } } }
     );
-    const { data: claims, error: authErr } = await supabase.auth.getClaims(authHeader.replace("Bearer ", ""));
-    if (authErr || !claims?.claims) {
+    const callerUserId = await getCallerUserId(supabase, authHeader);
+    if (!callerUserId) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
     // Any signed-in user could previously pass someone else's ticket UUID and
     // have this function read + email another company's ticket contents.
     // The caller must be the ticket's author or a member of its company.
-    const callerId = (claims.claims as any).sub as string | undefined;
+    const callerId: string | undefined = callerUserId;
     if (!callerId) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },

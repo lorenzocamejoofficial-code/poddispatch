@@ -1,4 +1,5 @@
 import { claimModifierFlags } from "@/lib/claim-modifier-flags";
+import { saveChargeMasterRate } from "@/lib/charge-master-save";
 import { matchDialysisFacilityMeta } from "@/lib/dialysis-facility-meta";
 import { selectClaimUtn } from "@/lib/claim-utn";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -282,7 +283,7 @@ export default function BillingAndClaims() {
     const [{ data: claimRows }, { count: totalClaimCount }, { data: rateRows }, { data: payerRules }, { data: pendingQueueRows }] = await Promise.all([
       claimsQuery,
       totalClaimsQuery,
-      supabase.from("charge_master" as any).select("*").order("payer_type"),
+      supabase.from("charge_master" as any).select("*").eq("company_id", scopedCompanyId).order("payer_type"),
       supabase.from("payer_billing_rules" as any).select("*"),
       supabase.from("claim_submission_queue" as any).select("claim_ids").eq("company_id", scopedCompanyId).eq("status", "pending"),
     ]);
@@ -1490,34 +1491,29 @@ export default function BillingAndClaims() {
 
   const saveRate = async () => {
     setSavingRate(true);
-    const { data: companyId } = await supabase.rpc("get_my_company_id");
-    const base = parseFloat(rateForm.base_rate) || 0;
-    const mileage = parseFloat(rateForm.mileage_rate) || 0;
-    const valid = base > 0 && mileage > 0;
-    const payload = {
-      payer_type: normalizePayerKey(rateForm.payer_type),
-      base_rate: base,
-      mileage_rate: mileage,
-      wait_rate_per_min: parseFloat(rateForm.wait_rate_per_min) || 0,
-      oxygen_fee: parseFloat(rateForm.oxygen_fee) || 0,
-      extra_attendant_fee: parseFloat(rateForm.extra_attendant_fee) || 0,
-      bariatric_fee: parseFloat(rateForm.bariatric_fee) || 0,
-      company_id: companyId,
-      // Valid Save auto-confirms; zero/blank stays needing verification.
-      needs_review: !valid,
-      // Manual edit/entry — no longer a CMS auto-seed.
-      auto_seeded: false,
-    };
-    if (editingRate) {
-      await supabase.from("charge_master" as any).update(payload).eq("id", editingRate.id);
-    } else {
-      await supabase.from("charge_master" as any).insert(payload);
+    try {
+      const companyId = await getActiveCompanyId();
+      const result = await saveChargeMasterRate(supabase, { companyId, editingId: editingRate?.id ?? null, form: rateForm });
+      if (result.ok === false) {
+        // Keep the dialog open so the entered values are not lost.
+        toast.error(`Rate not saved: ${result.error}`, { duration: 8000 });
+        return;
+      }
+      // Show the stored row immediately, then refresh the rest of the page.
+      const saved = result.row as ChargeMaster;
+      setChargeMaster(prev => {
+        const next = prev.some(r => r.id === saved.id) ? prev.map(r => (r.id === saved.id ? saved : r)) : [...prev, saved];
+        return next.sort((x, y) => String(x.payer_type).localeCompare(String(y.payer_type)));
+      });
+      toast.success(result.confirmed ? "Rate saved and confirmed" : "Rate saved — still needs verification");
+      setEditingRate(null);
+      setAddingRate(false);
+      fetchData();
+    } catch (err: any) {
+      toast.error(`Rate not saved: ${err?.message ?? "unexpected error"}`);
+    } finally {
+      setSavingRate(false);
     }
-    toast.success(valid ? "Rate saved and confirmed" : "Rate saved — still needs verification");
-    setEditingRate(null);
-    setAddingRate(false);
-    fetchData();
-    setSavingRate(false);
   };
 
   // Top-line revenue/AR/denial metrics ALWAYS exclude sandbox test submissions
@@ -2281,9 +2277,9 @@ export default function BillingAndClaims() {
                                 openEditRate(rate, true);
                                 return;
                               }
-                              const { error } = await supabase.from("charge_master" as any).update({ needs_review: false }).eq("id", rate.id);
-                              if (error) {
-                                toast.error(`Could not confirm: ${error.message}`);
+                              const { data: confirmedRows, error } = await supabase.from("charge_master" as any).update({ needs_review: false }).eq("id", rate.id).select("id");
+                              if (error || !(confirmedRows ?? []).length) {
+                                toast.error(`Could not confirm: ${error?.message ?? "no row was changed"}`);
                               } else {
                                 toast.success(`${rate.payer_type} rate confirmed.`);
                                 await fetchData();

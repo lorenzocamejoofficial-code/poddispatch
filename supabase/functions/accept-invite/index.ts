@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getCallerUserId } from "../_shared/auth-user.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,16 +40,14 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: authHeader } } }
     );
-    const { data: claimsData, error: claimsErr } = await anonClient.auth.getClaims(
-      authHeader.replace("Bearer ", "")
-    );
-    if (claimsErr || !claimsData?.claims?.sub) {
+    const callerUserId = await getCallerUserId(anonClient, authHeader);
+    if (!callerUserId) {
       return new Response(JSON.stringify({ error: "Invalid session" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (claimsData.claims.sub !== userId) {
+    if (callerUserId !== userId) {
       return new Response(JSON.stringify({ error: "userId does not match authenticated user" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

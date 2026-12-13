@@ -2,6 +2,7 @@
 // a custom message) to the original submitter via Resend. Optionally marks
 // the ticket resolved.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getCallerUserId } from "../_shared/auth-user.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { sendViaResend } from "../_shared/send-via-resend.ts";
 
@@ -21,8 +22,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: authHeader } } }
     );
-    const { data: claims, error: authErr } = await supabase.auth.getClaims(authHeader.replace("Bearer ", ""));
-    if (authErr || !claims?.claims) {
+    const callerUserId = await getCallerUserId(supabase, authHeader);
+    if (!callerUserId) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

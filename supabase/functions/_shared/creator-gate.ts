@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { getCallerUserId } from "./auth-user.ts";
 
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,12 +26,10 @@ export async function requireSystemCreator(
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
   });
-  const token = authHeader.replace("Bearer ", "");
-  const { data: claimsData, error: claimsErr } = await userClient.auth.getClaims(token);
-  if (claimsErr || !claimsData?.claims?.sub) {
+  const userId = await getCallerUserId(userClient, authHeader);
+  if (!userId) {
     return { error: "Unauthorized", status: 401 };
   }
-  const userId = claimsData.claims.sub as string;
 
   const admin = createClient(supabaseUrl, serviceKey);
   const { data: sc, error: scErr } = await admin
