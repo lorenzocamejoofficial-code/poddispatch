@@ -100,3 +100,17 @@ describe("expected revenue that only mirrors the billed charge", () => {
     expect(r.isShort).toBe(true);
   });
 });
+
+describe("expected revenue basis", () => {
+  it("uses a Medicare fee-schedule expected amount as the payment benchmark", () => {
+    const r = evaluateUnderpayment({ total_charge: 900, expected_revenue: 368.14, expected_revenue_source: "medicare_fee_schedule", amount_paid: 200 });
+    expect(r.benchmarkSource).toBe("expected");
+    expect(r.isShort).toBe(true);
+  });
+
+  it("never benchmarks against an estimate that is only the billed charge", () => {
+    const r = evaluateUnderpayment({ total_charge: 900, expected_revenue: 900, expected_revenue_source: "billed_charge", amount_paid: 200 });
+    expect(r.benchmarkSource).toBe("none");
+    expect(r.isShort).toBe(false);
+  });
+});

@@ -88,7 +88,10 @@ import { toast } from "sonner";
 import { PCRTooltip } from "@/components/pcr/PCRTooltip";
 import { ADMIN_TOOLTIPS } from "@/lib/admin-tooltips";
 import { CleanTripBadge } from "@/components/billing/CleanTripBadge";
-import { detectClaimBlockers, fetchClaimBlockerSnapshot } from "@/lib/claim-blockers";
+import { detectClaimBlockers, detectPcsDocumentFlags, fetchClaimBlockerSnapshot } from "@/lib/claim-blockers";
+import { pcsDocumentDatesFor } from "@/lib/pcs-document";
+import { expectedRevenueBasisLabel } from "@/lib/expected-payment";
+import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { InfoTip } from "@/components/ui/info-tip";
 import { useFocusScroll } from "@/lib/use-focus-scroll";
 import { BillingQueueView } from "@/components/billing/BillingQueueView";
@@ -317,6 +320,8 @@ export default function BillingAndClaims() {
       supabase.from("facilities" as any).select("name, address, facility_type, dialysis_subtype").eq("company_id", scopedCompanyId).eq("facility_type", "dialysis"),
     ]);
     const dialysisFacs = ((dialysisFacRows ?? []) as any[]);
+    // Signed-PCS documents on these patients / trips (null = lookup failed).
+    const pcsDocs = await loadPcsDocumentIndex(scopedCompanyId, [...patientIds, ...tripIds]);
 
     const pMap = new Map((pRows ?? []).map((p: any) => [p.id, {
       name: `${p.first_name} ${p.last_name}`,
@@ -378,6 +383,9 @@ export default function BillingAndClaims() {
           patient_prior_auth_period_end: patData?.prior_auth_period_end ?? null,
           patient_pcs_signed_date: patData?.pcs_signed_date ?? null,
           patient_pcs_expiration_date: patData?.pcs_expiration_date ?? null,
+          // A failed document lookup skips the rule on the board (no auto-demotion
+          // on a network blip); the submission gate re-checks and fails closed.
+          ...(pcsDocs ? { pcs_document_dates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id) } : {}),
           patient_standing_order: patData?.standing_order ?? null,
           patient_recurrence_days: patData?.recurrence_days ?? null,
           patient_hospice_enrolled: patData?.hospice_enrolled ?? false,
@@ -2095,7 +2103,9 @@ export default function BillingAndClaims() {
                             // being categorized.
                             const ACTIONABLE = ["ready_to_bill", "needs_review", "needs_correction", "denied", "blocked_payer_mapping"];
                             if (!ACTIONABLE.includes(String(claim.status))) return null;
-                            const issues = detectClaimBlockers(claim);
+                            // Older / test claims without the signed PCS document are
+                            // listed for review here but never count as blockers.
+                            const issues = [...detectClaimBlockers(claim), ...detectPcsDocumentFlags(claim)];
                             if (!issues.length) return null;
                             return (
                               <ul className="mt-1.5 space-y-0.5">
@@ -2375,6 +2385,12 @@ export default function BillingAndClaims() {
                   <div><p className="text-xs text-muted-foreground">Mileage</p><p className="font-semibold">${selectedClaim.mileage_charge.toFixed(2)}</p></div>
                   <div><p className="text-xs text-muted-foreground">Total</p><p className="font-bold text-lg">${selectedClaim.total_charge.toFixed(2)}</p></div>
                 </div>
+                {Number((selectedClaim as any).expected_revenue) > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Expected payment: <span className="font-medium text-foreground">{fmtMoney(Number((selectedClaim as any).expected_revenue))}</span>
+                    {" · "}{expectedRevenueBasisLabel((selectedClaim as any).expected_revenue_source)}
+                  </p>
+                )}
                 {(selectedClaim.origin_type || selectedClaim.destination_type) && (
                   <p className="text-[10px] text-muted-foreground">
                     {selectedClaim.origin_type ?? "?"} → {selectedClaim.destination_type ?? "?"}

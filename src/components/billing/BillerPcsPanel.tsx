@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FileText, Download, ClipboardCheck, Loader2 } from "lucide-react";
+import { FileText, Download, ClipboardCheck, Loader2, Upload } from "lucide-react";
+import { getActiveCompanyId } from "@/lib/company-scope";
 import { toast } from "sonner";
 
 interface Props {
@@ -44,6 +45,42 @@ export function BillerPcsPanel({ tripId, patientId, onCompleted }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [completedAt, setCompletedAt] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  // Attach the signed PCS to this trip. The typed details below are a
+  // transcription of this document, so it must exist before they are saved.
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !user) return;
+    setUploading(true);
+    try {
+      const companyId = await getActiveCompanyId();
+      if (!companyId) throw new Error("No active company. Refresh and try again.");
+      const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_");
+      const path = `${companyId}/trip/${tripId}/${Date.now()}_${safeName}`;
+      const { error: uploadErr } = await supabase.storage.from("documents").upload(path, file);
+      if (uploadErr) throw uploadErr;
+      const { data: profile } = await supabase.from("profiles").select("full_name").eq("user_id", user.id).maybeSingle();
+      const { error: insertErr } = await supabase.from("document_attachments" as any).insert({
+        company_id: companyId,
+        record_type: "trip",
+        record_id: tripId,
+        file_name: file.name,
+        file_path: path,
+        document_type: "pcs",
+        uploaded_by: user.id,
+        uploaded_by_name: (profile as any)?.full_name ?? user.email,
+      });
+      if (insertErr) throw insertErr;
+      toast.success("Signed PCS attached");
+      await load();
+      onCompleted?.();
+    } catch {
+      toast.error("Could not attach the PCS document. Nothing was saved; try again.");
+    }
+    setUploading(false);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,6 +137,10 @@ export function BillerPcsPanel({ tripId, patientId, onCompleted }: Props) {
   };
 
   const handleSave = async () => {
+    if (docs.length === 0) {
+      toast.error("Attach the signed PCS first, then enter its details exactly as they appear on it.");
+      return;
+    }
     if (!form.pcs_physician_name.trim() || !form.pcs_physician_npi.trim() || !form.pcs_certification_date || !form.pcs_diagnosis.trim()) {
       toast.error("All four fields are required to mark PCS complete");
       return;
@@ -173,11 +214,13 @@ export function BillerPcsPanel({ tripId, patientId, onCompleted }: Props) {
         )}
       </div>
 
-      {/* Uploaded PCS documents from crew */}
+      {/* Signed PCS documents on this trip or patient */}
       <div className="space-y-1.5">
-        <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Uploaded by Crew</p>
+        <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Signed PCS document</p>
         {docs.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground italic">No PCS documents uploaded</p>
+          <p className="text-[11px] text-[hsl(var(--status-yellow))]">
+            PCS document missing. Medicare requires the signed form on file; typed details alone do not count.
+          </p>
         ) : (
           docs.map(d => (
             <div key={d.id} className="flex items-center gap-2 rounded border bg-card p-2">
@@ -194,11 +237,20 @@ export function BillerPcsPanel({ tripId, patientId, onCompleted }: Props) {
             </div>
           ))
         )}
+        <label className="block">
+          <input type="file" className="hidden" onChange={handleUpload} accept=".pdf,.jpg,.jpeg,.png" disabled={uploading} />
+          <Button variant="outline" size="sm" className="w-full h-8 text-xs" disabled={uploading} asChild>
+            <span>
+              {uploading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Upload className="h-3 w-3 mr-1" />}
+              {docs.length === 0 ? "Attach signed PCS" : "Attach a newer signed PCS"}
+            </span>
+          </Button>
+        </label>
       </div>
 
       {/* Biller data entry form */}
       <div className="space-y-2">
-        <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">PCS Data Entry (837P)</p>
+        <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">PCS details, copied from the signed document</p>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <Label className="text-[10px]">Physician Name</Label>

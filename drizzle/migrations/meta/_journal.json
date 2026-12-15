@@ -232,6 +232,13 @@
       "when": 1797361265813,
       "tag": "0032_claim_expected_revenue_and_pcs_details",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797370387398,
+      "tag": "0033_expected_revenue_medicare_allowed",
+      "breakpoints": true
     }
   ]
 }

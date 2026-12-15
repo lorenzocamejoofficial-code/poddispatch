@@ -32,6 +32,7 @@ import { FacilityDropdown } from "@/components/patients/FacilityDropdown";
 import { FacilitySelect } from "@/components/patients/FacilitySelect";
 import { getEarliestBLegPickup, isBLegTooEarly } from "@/lib/dialysis-validation";
 import { DocumentAttachments } from "@/components/documents/DocumentAttachments";
+import { PcsDocumentStatus } from "@/components/patients/PcsDocumentStatus";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { PatientScheduleOverridesEditor, saveScheduleOverrides, type ScheduleOverride } from "@/components/patients/PatientScheduleOverridesEditor";
 import { ICD10Picker } from "@/components/pcr/ICD10Picker";
@@ -101,6 +102,7 @@ function computeActiveWeekdays(transportType: string, scheduleDays: string, recu
 export default function Patients() {
   useFocusScroll();
   const { activeCompanyId, role, isSystemCreator } = useAuth();
+  const [pcsDocRefresh, setPcsDocRefresh] = useState(0);
   const { companyName } = useCompanyName();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [viewPatient, setViewPatient] = useState<Patient | null>(null);
@@ -1834,6 +1836,7 @@ export default function Patients() {
                         </div>
                         {form.pcs_on_file && (
                           <div className="space-y-3 pl-1">
+                            <PcsDocumentStatus patientId={editing?.id ?? null} companyId={activeCompanyId} signedDate={form.pcs_signed_date} refreshKey={pcsDocRefresh} />
                             <div>
                               <Label>PCS Signed Date<PCRTooltip text={ADMIN_TOOLTIPS.pcs_signed_date} /></Label>
                               <Input type="date" value={form.pcs_signed_date} onChange={(e) => setForm({ ...form, pcs_signed_date: e.target.value })} />
@@ -1944,6 +1947,7 @@ export default function Patients() {
                         companyId={activeCompanyId}
                         allowUpload={true}
                         allowDelete={true}
+                        onChanged={() => setPcsDocRefresh((n) => n + 1)}
                       />
                     </div>
                   )}

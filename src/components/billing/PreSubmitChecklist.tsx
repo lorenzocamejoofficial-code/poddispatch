@@ -7,6 +7,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { computeClaimScore, getScoreBgClass, type ClaimScoreResult } from "@/lib/claim-score";
 import { BillerPcsPanel } from "@/components/billing/BillerPcsPanel";
+import { evaluatePcsDocument, pcsDocumentDatesFor } from "@/lib/pcs-document";
+import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { normalizeTransportKey } from "@/lib/pcr-field-requirements";
 import { getMissingPatientRequirements } from "@/lib/pcr-dropdowns";
 import { isValidNpi, NPI_INVALID_MESSAGE } from "@/lib/npi-luhn";
@@ -63,7 +65,7 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
           : Promise.resolve({ data: null }),
         supabase
           .from("claim_records" as any)
-          .select("has_emergency_event, emergency_billing_reviewed_at, hcpcs_codes, payer_type, member_id, icd10_codes, pcs_physician_name, pcs_physician_npi, pcs_certification_date, pcs_diagnosis")
+          .select("has_emergency_event, emergency_billing_reviewed_at, hcpcs_codes, payer_type, member_id, icd10_codes, pcs_physician_name, pcs_physician_npi, pcs_certification_date, pcs_diagnosis, created_at, is_simulated, company_id")
           .eq("trip_id", tripId)
           .maybeSingle(),
         activeCompanyId
@@ -173,7 +175,22 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
       const pcsSkippable = isEmergency || isUnscheduled || isPrivatePay || !need.pcs || patientPcsValid;
       // Hide the biller PCS data-entry panel when PCS is already covered by the
       // patient record, when the payer doesn't require it, or for emergency/unscheduled runs.
-      setPcsApplicable(need.pcs && !isEmergency && !isUnscheduled && !isPrivatePay && !patientPcsValid);
+      // The PCS must be the actual signed document. When one is required and
+      // none is attached (or it predates the signature), keep the PCS panel
+      // open so it can be uploaded here.
+      const pcsDocRequired = need.pcs && !isEmergency && !isUnscheduled && !isPrivatePay;
+      const pcsDocIndex = pcsDocRequired
+        ? await loadPcsDocumentIndex((claimRow as any)?.company_id ?? activeCompanyId, [patientId, tripId])
+        : null;
+      const pcsDocCheck = pcsDocRequired
+        ? evaluatePcsDocument({
+            uploadDates: pcsDocumentDatesFor(pcsDocIndex, patientId, tripId),
+            referenceSignedDate: (claimRow as any)?.pcs_certification_date || p?.pcs_signed_date || null,
+            claimCreatedAt: (claimRow as any)?.created_at,
+            isSimulated: (claimRow as any)?.is_simulated,
+          })
+        : null;
+      setPcsApplicable(pcsDocRequired && (!patientPcsValid || !!pcsDocCheck?.severity));
 
       // Biller-entered PCS satisfies the PCS check (overrides patient-record PCS)
       const billerPcsComplete = !!(claim?.pcs_physician_name && claim?.pcs_physician_npi && claim?.pcs_certification_date && claim?.pcs_diagnosis);
@@ -269,6 +286,16 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
               ? `Completed by biller, ${claim.pcs_physician_name}, NPI ${claim.pcs_physician_npi}`
               : "Not on file, use the PCS panel below to enter physician details, or upload a PCS form",
         });
+
+        if (pcsDocCheck) {
+          checks.push({
+            label: "Signed PCS document attached",
+            passed: !pcsDocCheck.severity,
+            // Claims created before this rule, and test claims, are flagged for review only.
+            isWarning: pcsDocCheck.severity === "warn",
+            detail: pcsDocCheck.severity ? `${pcsDocCheck.message} Attach it in the PCS panel above.` : "Signed PCS on file for this patient or trip",
+          });
+        }
 
         // NPI Luhn — only enforce when a PCS NPI has actually been entered.
         // Either patient.pcs_physician_npi or claim.pcs_physician_npi can

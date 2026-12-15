@@ -28,6 +28,8 @@ import {
   type ClaimCobInfo,
 } from "@/lib/edi-837p-generator";
 import { evaluateClaimReadiness, type ReadinessIssue } from "@/lib/claim-readiness";
+import { pcsDocumentDatesFor } from "@/lib/pcs-document";
+import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { logAuditEvent } from "@/lib/audit-logger";
 import { resolvePayerForClaim, type PayerResolution } from "@/lib/payer-directory-lookup";
 import { isSelfPayClass } from "@/lib/payer-class";
@@ -142,6 +144,8 @@ export async function queueClaimsForSubmission(
           .in("id", patientIds)
       : Promise.resolve({ data: [] as any[] }),
   ]);
+
+  const pcsDocs = await loadPcsDocumentIndex(companyId, [...patientIds, ...tripIds]);
 
   const tripMap: Record<string, any> = {};
   (trips ?? []).forEach((t: any) => { tripMap[t.id] = t; });
@@ -444,7 +448,10 @@ export async function queueClaimsForSubmission(
         trip_id: c.trip_id,
         patient_id: c.patient_id,
         hospice_unrelated_to_terminal: c.hospice_unrelated_to_terminal ?? false,
+        created_at: c.created_at ?? null,
+        is_simulated: c.is_simulated ?? null,
       },
+      pcsDocument: { uploadDates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id) },
       billingState: providerInfo.state,
       payerResolution,
       patient: {

@@ -69,3 +69,10 @@ export function computeExpectedAllowed(input: ExpectedPaymentInput): ExpectedPay
   if (!lines.length) return { expectedCents: null, lines, reason: "No fee-schedule rate for these HCPCS codes." };
   return { expectedCents: lines.reduce((s, l) => s + l.cents, 0), lines, reason: "Medicare fee-schedule estimate (allowed, before deductible/coinsurance)." };
 }
+
+/** Plain-language basis for a claim's expected revenue (`expected_revenue_source`). */
+export function expectedRevenueBasisLabel(source: string | null | undefined): string {
+  if (source === "medicare_fee_schedule") return "Medicare fee-schedule allowed amount (rates pending biller verification)";
+  if (source === "billed_charge") return "Estimate: billed charge, no allowed amount on file";
+  return "Contracted amount entered on the claim";
+}

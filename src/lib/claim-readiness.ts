@@ -15,6 +15,7 @@ import { locationTypeCode, dialysisSubtypeUnconfirmed } from "./ambulance-modifi
 import { isValidMbi } from "./mbi";
 import { normalizeTransportKind } from "./transport-vocabulary";
 import { evaluatePcsConsistency } from "./pcs-consistency";
+import { evaluatePcsDocument, PCS_DOCUMENT_FIELD } from "./pcs-document";
 
 export type ReadinessStage = "scheduling" | "pcr" | "biller" | "export";
 export type ReadinessSeverity = "block" | "warn";
@@ -41,7 +42,15 @@ export interface ReadinessInputs {
      *  unrelated to the terminal illness — clears the Medicare-vs-hospice
      *  block (Rule 3a). */
     hospice_unrelated_to_terminal?: boolean | null;
+    /** claim_records.created_at / is_simulated — decide whether a missing
+     *  signed PCS document blocks (new claims) or only flags (older/test). */
+    created_at?: string | null;
+    is_simulated?: boolean | null;
   };
+  /** Uploaded signed-PCS documents for this claim's patient / trip.
+   *  Omitted = caller does not check documents (rule skipped);
+   *  uploadDates null = the lookup failed (reported as unverified). */
+  pcsDocument?: { uploadDates: string[] | null };
   billingState?: string | null;
   /**
    * Result of resolvePayerForClaim() for this claim, computed upstream by the
@@ -642,6 +651,27 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
           severity: "block",
           stage: "biller",
           message: win.message,
+          fixPath: pcsFixPath,
+          fixLabel: "Open PCS panel",
+        });
+      }
+    }
+
+    // 5c. The PCS must be the actual signed document, not a flag plus typed
+    //     fields. New claims block; older and simulated claims are flagged.
+    if (inputs.pcsDocument) {
+      const doc = evaluatePcsDocument({
+        uploadDates: inputs.pcsDocument.uploadDates,
+        referenceSignedDate: certDate || chartSigned || null,
+        claimCreatedAt: claim.created_at,
+        isSimulated: claim.is_simulated,
+      });
+      if (doc.severity) {
+        issues.push({
+          field: PCS_DOCUMENT_FIELD,
+          severity: doc.severity,
+          stage: "biller",
+          message: doc.message,
           fixPath: pcsFixPath,
           fixLabel: "Open PCS panel",
         });

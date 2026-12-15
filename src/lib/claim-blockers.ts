@@ -12,6 +12,8 @@
 import { evaluateClaimReadiness, type ReadinessIssue } from "@/lib/claim-readiness";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId, NO_COMPANY } from "@/lib/company-scope";
+import { PCS_DOCUMENT_FIELD, pcsDocumentDatesFor } from "@/lib/pcs-document";
+import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 
 /** Build the exact ReadinessInputs shape the claim card uses. */
 export function buildReadinessInputs(claim: any) {
@@ -43,8 +45,19 @@ export function buildReadinessInputs(claim: any) {
       pcs_signed_date: claim.patient_pcs_signed_date ?? null,
       pcs_expiration_date: claim.patient_pcs_expiration_date ?? null,
     },
-
+    // Signed-PCS document check runs only when the loader attached the upload
+    // dates (`pcs_document_dates`: array, or null when the lookup failed).
+    ...(claim.pcs_document_dates !== undefined ? { pcsDocument: { uploadDates: claim.pcs_document_dates } } : {}),
   };
+}
+
+/** Review-only flag for older / simulated claims whose signed PCS document is
+ *  missing. Never a blocker; shown next to the blockers on the claim card. */
+export function detectPcsDocumentFlags(claim: any): ReadinessIssue[] {
+  if (!claim) return [];
+  return evaluateClaimReadiness(buildReadinessInputs(claim)).filter(
+    (i) => i.field === PCS_DOCUMENT_FIELD && i.severity === "warn",
+  );
 }
 
 /** Hard blockers only — soft warnings stay out of the biller queue. */
@@ -106,6 +119,7 @@ export async function fetchClaimBlockerSnapshot(
 
   const p: any = pat;
   const t: any = trip;
+  const pcsDocs = await loadPcsDocumentIndex(companyId, [c.patient_id, c.trip_id]);
 
   const enriched = {
     ...c,
@@ -128,6 +142,7 @@ export async function fetchClaimBlockerSnapshot(
     patient_prior_auth_period_end: p?.prior_auth_period_end ?? null,
     patient_pcs_signed_date: p?.pcs_signed_date ?? null,
     patient_pcs_expiration_date: p?.pcs_expiration_date ?? null,
+    pcs_document_dates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id),
 
     patient_standing_order: p?.standing_order ?? null,
     patient_recurrence_days: p?.recurrence_days ?? null,

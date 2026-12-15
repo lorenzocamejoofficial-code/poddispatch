@@ -12,6 +12,8 @@ interface Props {
   companyId: string | null;
   allowUpload?: boolean;
   allowDelete?: boolean;
+  /** Called after a document is added or removed. */
+  onChanged?: () => void;
 }
 
 interface Attachment {
@@ -33,7 +35,7 @@ const DOC_TYPES = [
   { value: "other", label: "Other" },
 ];
 
-export function DocumentAttachments({ recordType, recordId, companyId, allowUpload = true, allowDelete = false }: Props) {
+export function DocumentAttachments({ recordType, recordId, companyId, allowUpload = true, allowDelete = false, onChanged }: Props) {
   const { user } = useAuth();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -62,7 +64,7 @@ export function DocumentAttachments({ recordType, recordId, companyId, allowUplo
 
       const { data: profile } = await supabase.from("profiles").select("full_name").eq("user_id", user.id).maybeSingle();
 
-      await supabase.from("document_attachments" as any).insert({
+      const { error: insertErr } = await supabase.from("document_attachments" as any).insert({
         company_id: companyId,
         record_type: recordType,
         record_id: recordId,
@@ -72,8 +74,11 @@ export function DocumentAttachments({ recordType, recordId, companyId, allowUplo
         uploaded_by: user.id,
         uploaded_by_name: (profile as any)?.full_name ?? user.email,
       });
+      // The stored file alone does not count as attached: the record must exist.
+      if (insertErr) throw insertErr;
       toast.success("Document uploaded");
       fetch();
+      onChanged?.();
     } catch (err: any) {
       toast.error(err.message ?? "Upload failed");
     }
@@ -91,6 +96,7 @@ export function DocumentAttachments({ recordType, recordId, companyId, allowUplo
     await supabase.from("document_attachments" as any).delete().eq("id", att.id);
     toast.success("Document removed");
     fetch();
+    onChanged?.();
   };
 
   return (

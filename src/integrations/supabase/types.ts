@@ -7985,6 +7985,14 @@ export type Database = {
         Args: { _company_id: string; _user_id: string }
         Returns: boolean
       }
+      medicare_expected_allowed: {
+        Args: {
+          p_hcpcs: string[]
+          p_loaded_miles: number
+          p_origin_zip: string
+        }
+        Returns: number
+      }
       normalize_payer_class: {
         Args: { _v: string }
         Returns: Database["public"]["Enums"]["payer_class"]

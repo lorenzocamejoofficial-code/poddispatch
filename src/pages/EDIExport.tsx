@@ -35,6 +35,8 @@ import {
   type SubmitterInfo,
 } from "@/lib/edi-837p-generator";
 import { evaluateClaimReadiness, type ReadinessIssue } from "@/lib/claim-readiness";
+import { pcsDocumentDatesFor } from "@/lib/pcs-document";
+import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { useAuth } from "@/hooks/useAuth";
 import { resolvePayerForClaim } from "@/lib/payer-directory-lookup";
 
@@ -192,6 +194,8 @@ export default function EDIExport() {
         });
       }
 
+      const pcsDocs = await loadPcsDocumentIndex(activeCompanyId, [...patientIds, ...tripIds]);
+
       const enriched = rawClaims.map((c: any) => {
         const pat = patientsMap[c.patient_id] || {};
         const trip = tripsMap[c.trip_id] || {};
@@ -240,6 +244,8 @@ export default function EDIExport() {
           patient_terminal_illness_icd: pat.terminal_illness_icd ?? null,
           // Per-claim hospice confirmation comes straight off claim_records.*
           claim_hospice_unrelated_to_terminal: (c as any).hospice_unrelated_to_terminal ?? false,
+          // Signed-PCS document upload dates (null = lookup failed).
+          pcs_document_dates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id),
         };
       });
 
@@ -611,7 +617,10 @@ export default function EDIExport() {
             trip_id: ci.trip_id,
             patient_id: ci.patient_id,
             hospice_unrelated_to_terminal: ci.claim_hospice_unrelated_to_terminal ?? false,
+            created_at: ci.created_at ?? null,
+            is_simulated: ci.is_simulated ?? null,
           },
+          pcsDocument: { uploadDates: ci.pcs_document_dates ?? null },
           billingState: providerInfo.state,
           patient: {
             prior_auth_utn: ci.patient_prior_auth_utn ?? null,
@@ -976,7 +985,10 @@ export default function EDIExport() {
             trip_id: ci.trip_id,
             patient_id: ci.patient_id,
             hospice_unrelated_to_terminal: ci.claim_hospice_unrelated_to_terminal ?? false,
+            created_at: ci.created_at ?? null,
+            is_simulated: ci.is_simulated ?? null,
           },
+          pcsDocument: { uploadDates: ci.pcs_document_dates ?? null },
           billingState: providerInfo.state,
           patient: {
             prior_auth_utn: ci.patient_prior_auth_utn ?? null,
