@@ -1,3 +1,4 @@
+import { unitLabel } from "@/lib/unit-label";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -153,7 +154,7 @@ export function useEmergencyUpgrade(companyId: string | null) {
 
       // Step 4: Fire dispatch alerts
       const timeLabel = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-      const alertMsg = `🚨 EMERGENCY UPGRADE. Unit ${truckName}. Patient ${patientName}. Upgraded at ${timeLabel}. Emergency PCR in progress`;
+      const alertMsg = `🚨 EMERGENCY UPGRADE. ${unitLabel(truckName)}. Patient ${patientName}. Upgraded at ${timeLabel}. Emergency PCR in progress`;
 
       await Promise.all([
         supabase.from("alerts").insert({
@@ -243,7 +244,7 @@ export function useEmergencyUpgrade(companyId: string | null) {
       } as any).eq("id", state.originalTripId);
 
       // Update dispatch alert
-      const voidMsg = `⚠️ FALSE TRIGGER VOIDED. Unit ${truckName}. Voided by crew at ${timeLabel}. No emergency`;
+      const voidMsg = `⚠️ FALSE TRIGGER VOIDED. ${unitLabel(truckName)}. Voided by crew at ${timeLabel}. No emergency`;
       await supabase.from("alerts")
         .update({ message: voidMsg, severity: "yellow", dismissed: false })
         .eq("truck_id", (origTrip as any)?.truck_id)
@@ -328,7 +329,7 @@ export function useEmergencyUpgrade(companyId: string | null) {
       } as any).eq("id", state.emergencyTripId);
 
       // Update dispatch alert
-      const resolveMsg = `✅ EMERGENCY RESOLVED, ${resolutionType.replace(/_/g, " ")}. Unit ${truckName}, ${timeLabel}`;
+      const resolveMsg = `✅ EMERGENCY RESOLVED, ${resolutionType.replace(/_/g, " ")}. ${unitLabel(truckName)}, ${timeLabel}`;
       await supabase.from("alerts")
         .update({ message: resolveMsg, severity: alertSeverity, dismissed: false })
         .eq("truck_id", (origTrip as any)?.truck_id)

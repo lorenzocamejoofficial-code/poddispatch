@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { getActiveCompanyId, NO_COMPANY } from "@/lib/company-scope";
+import { getActiveCompanyIdOrThrow, NO_COMPANY } from "@/lib/company-scope";
 import { buildTimestampForRunDate } from "@/lib/pcr-time";
 import { toast } from "sonner";
 
@@ -111,6 +111,8 @@ export function usePCRData(
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [accessDeniedByRLS, setAccessDeniedByRLS] = useState(false);
+  // The trip could not be read (offline, timeout). Never the same as "not assigned".
+  const [loadError, setLoadError] = useState(false);
   // Saves that failed and are still unsaved — key -> payload to retry.
   const [failedSaves, setFailedSaves] = useState<Map<string, Record<string, any>>>(new Map());
   const failedSavesRef = useRef<Map<string, Record<string, any>>>(new Map());
@@ -125,17 +127,24 @@ export function usePCRData(
 
   const fetchTrip = useCallback(async () => {
     if (!tripId) { setLoading(false); return; }
+    setLoadError(false);
+    if (!tripRef.current) setLoading(true);
     // Creators have cross-tenant read; scope explicitly to the active company.
-    const scopedCompanyId = (await getActiveCompanyId()) ?? NO_COMPANY;
-    const { data, error } = await supabase
-      .from("trip_records")
-      .select("*")
-      .eq("id", tripId)
-      .eq("company_id", scopedCompanyId)
-      .maybeSingle();
-
-    if (error) {
-      console.error("Trip record fetch error:", error);
+    let data: any = null;
+    try {
+      const scopedCompanyId = (await getActiveCompanyIdOrThrow()) ?? NO_COMPANY;
+      const res = await supabase
+        .from("trip_records")
+        .select("*")
+        .eq("id", tripId)
+        .eq("company_id", scopedCompanyId)
+        .maybeSingle();
+      if (res.error) throw res.error;
+      data = res.data;
+    } catch {
+      // A failed read says nothing about assignment: offer a retry instead.
+      console.error("Trip record could not be loaded");
+      setLoadError(true);
       setLoading(false);
       return;
     }
@@ -260,16 +269,18 @@ export function usePCRData(
       // If an audit row exists for this trip id, the row exists in the DB but RLS
       // is hiding it from the current user.
       try {
-        const { data: auditRow } = await supabase
+        const { data: auditRow, error: probeErr } = await supabase
           .from("audit_logs")
           .select("id")
           .eq("record_id", tripId)
           .limit(1)
           .maybeSingle();
+        if (probeErr) throw probeErr;
         setAccessDeniedByRLS(!!auditRow);
-      } catch (e) {
-        console.error("RLS access probe failed:", e);
+      } catch {
+        console.error("RLS access probe failed");
         setAccessDeniedByRLS(false);
+        setLoadError(true);
       }
     }
     setLoading(false);
@@ -330,19 +341,31 @@ export function usePCRData(
 
   // Persist a write and track failures so the UI can never show a failed save as saved.
   // The user's typed value stays in local state; the payload is kept for retry.
-  const persist = useCallback(async (key: string, payload: Record<string, any>) => {
-    const { error } = await supabase
-      .from("trip_records")
-      .update(payload)
-      .eq("id", tripId ?? NO_COMPANY)
-      .eq("company_id", (await getActiveCompanyId()) ?? NO_COMPANY);
-    if (error) {
+  const persist = useCallback(async (key: string, payload: Record<string, any>, opts?: { silent?: boolean }) => {
+    // A save counts only when the server confirms it stored the row. A thrown
+    // request, an error, or a write that matched no row are all "not saved".
+    let failed = false;
+    try {
+      const companyId = await getActiveCompanyIdOrThrow();
+      const { data: written, error } = await supabase
+        .from("trip_records")
+        .update(payload)
+        .eq("id", tripId ?? NO_COMPANY)
+        .eq("company_id", companyId ?? NO_COMPANY)
+        .select("id");
+      failed = !!error || !written || written.length === 0;
+    } catch {
+      failed = true;
+    }
+    if (failed) {
       console.error("PCR auto-save failed");
       failedSavesRef.current.set(key, payload);
       setFailedSaves(new Map(failedSavesRef.current));
-      toast.error("Couldn't save your change", {
-        description: "Your entry is still on screen but not saved yet. Check your connection and tap Retry.",
-      });
+      if (!opts?.silent) {
+        toast.error("Couldn't save your change", {
+          description: "Your entry is still on screen but not saved yet. Check your connection and tap Retry.",
+        });
+      }
       return false;
     }
     if (failedSavesRef.current.delete(key)) {
@@ -410,14 +433,14 @@ export function usePCRData(
 
   // Record a time event and also push status to trip_records for realtime dispatch
   // Idempotency guard: if field already has a value, do not overwrite (prevents double-taps)
-  const recordTime = useCallback(async (timeField: string, statusUpdate?: string) => {
-    if (!tripId) return;
+  const recordTime = useCallback(async (timeField: string, statusUpdate?: string): Promise<boolean> => {
+    if (!tripId) return false;
     if (isAccessRevokedRef.current) {
       toast.error("Your access to this PCR has been revoked, changes cannot be saved");
-      return;
+      return false;
     }
     // Idempotency: if the field already has a value, skip
-    if (trip && (trip as any)[timeField] != null) return;
+    if (trip && (trip as any)[timeField] != null) return true;
     const now = buildTimestampForRunDate(trip?.run_date);
     const { data: { user } } = await supabase.auth.getUser();
     const updates: Record<string, any> = {
@@ -432,13 +455,19 @@ export function usePCRData(
 
     setTrip(prev => prev ? { ...prev, [timeField]: now, ...(statusUpdate ? { status: statusUpdate } : {}), pcr_status: prev.pcr_status === "not_started" ? "in_progress" : prev.pcr_status } : prev);
 
-    const ok = await persist(timeField, updates);
+    const prevStatus = trip?.status;
+    const prevPcrStatus = trip?.pcr_status;
+    const ok = await persist(timeField, updates, { silent: true });
     if (!ok) {
-      // Roll the timestamp back so the crew doesn't believe the time was recorded.
-      setTrip(prev => prev ? { ...prev, [timeField]: null } as PCRTripData : prev);
+      // Roll everything back so the crew never believes the time was recorded.
+      setTrip(prev => prev ? { ...prev, [timeField]: null, ...(statusUpdate ? { status: prevStatus } : {}), pcr_status: prevPcrStatus } as PCRTripData : prev);
       failedSavesRef.current.delete(timeField);
       setFailedSaves(new Map(failedSavesRef.current));
+      toast.error("Time not recorded", {
+        description: "It didn't reach the server, so it was not saved. Check your connection and tap it again.",
+      });
     }
+    return ok;
   }, [tripId, trip, persist]);
 
   // Retry every save that previously failed. Used by the "unsaved changes" banner.
@@ -461,7 +490,15 @@ export function usePCRData(
   }, []);
 
   const unsavedFieldCount = failedSaves.size;
+  // Column names whose latest value is on screen but not stored.
+  const unsavedFields = useMemo(() => {
+    const names = new Set<string>();
+    failedSaves.forEach((payload) => Object.keys(payload).forEach((k) => {
+      if (k !== "updated_at" && k !== "updated_by") names.add(k);
+    }));
+    return names;
+  }, [failedSaves]);
 
-  return { trip, loading, saving, accessDeniedByRLS, unsavedFieldCount, retryFailedSaves, updateField, updateMultipleFields, recordTime, refetch: fetchTrip, markAccessRevoked };
+  return { trip, loading, loadError, saving, accessDeniedByRLS, unsavedFieldCount, unsavedFields, retryFailedSaves, updateField, updateMultipleFields, recordTime, refetch: fetchTrip, markAccessRevoked };
 }
 

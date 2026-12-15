@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, ReactNode, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId, NO_COMPANY } from "@/lib/company-scope";
 import { useSimulationSession } from "@/hooks/useSimulationSession";
@@ -187,7 +187,14 @@ export function SchedulingProvider({ children }: { children: ReactNode }) {
   // Seeds/bulk creates bump this token; refetch so the board shows the new runs.
   const { refreshToken } = useSimulationSession();
 
+  // Refreshes overlap (realtime events, explicit refresh after a save). Only the
+  // most recently started read may write state, or an older read that finishes
+  // last puts the pre-save rows back on screen.
+  const legsSeq = useRef(0);
+  const crewsSeq = useRef(0);
+
   const fetchLegs = useCallback(async () => {
+    const seq = ++legsSeq.current;
     const tripScopeCompanyId = (await getActiveCompanyId()) ?? NO_COMPANY;
     const [{ data }, { data: slots }, { data: exceptions }, { data: tripRows }] = await Promise.all([
       supabase
@@ -231,6 +238,7 @@ export function SchedulingProvider({ children }: { children: ReactNode }) {
     const slotMap = new Map((slots ?? []).map((s) => [s.leg_id, { truck_id: s.truck_id, slot_order: s.slot_order, status: completedLegIds.has(s.leg_id) ? "completed" : ((s as any).status ?? "pending") }]));
     const exceptionMap = new Map((exceptions ?? []).map((e: any) => [e.scheduling_leg_id, e]));
 
+    if (seq !== legsSeq.current) return;
     setLegs(
       (data ?? []).map((l: any) => {
         const exc = exceptionMap.get(l.id);
@@ -313,12 +321,14 @@ export function SchedulingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchCrews = useCallback(async () => {
+    const seq = ++crewsSeq.current;
     const scopedCompanyId = (await getActiveCompanyId()) ?? NO_COMPANY;
     const { data } = await supabase
       .from("crews")
       .select("id, truck_id, member1:profiles!crews_member1_id_fkey(full_name), member2:profiles!crews_member2_id_fkey(full_name), member3:profiles!crews_member3_id_fkey(full_name)")
       .eq("company_id", scopedCompanyId)
       .eq("active_date", selectedDate);
+    if (seq !== crewsSeq.current) return;
     setCrews((data ?? []).map((c: any) => ({
       id: c.id,
       truck_id: c.truck_id,

@@ -25,6 +25,8 @@ export interface PaymentSnapshot {
   total_charge?: number | null;
   /** Our own contract/fee-schedule expectation for this claim. */
   expected_revenue?: number | null;
+  /** "billed_charge" = expected_revenue only mirrors total_charge; not a benchmark. */
+  expected_revenue_source?: string | null;
   /** Payer-reported allowed amount (835 CLP04-adjacent). Best benchmark. */
   allowed_amount?: number | null;
   /** Dollars actually received from the payer (835 CLP04). */
@@ -68,6 +70,15 @@ const money = (v: unknown): number => {
 };
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+/**
+ * The expected amount usable as a payment benchmark. An expected revenue that
+ * only mirrors the billed charge is display-only and returns 0 here.
+ */
+export function benchmarkExpected(snap: Pick<PaymentSnapshot, "expected_revenue" | "expected_revenue_source">): number {
+  if (snap.expected_revenue_source === "billed_charge") return 0;
+  return money(snap.expected_revenue);
+}
+
 const NO_BENCHMARK: Omit<UnderpaymentResult, "paid"> = {
   isShort: false,
   benchmarkSource: "none",
@@ -95,7 +106,7 @@ export function evaluateUnderpayment(snap: PaymentSnapshot): UnderpaymentResult 
   const patientResp = round2(money(snap.patient_responsibility_amount));
 
   const allowed = money(snap.allowed_amount);
-  const expected = money(snap.expected_revenue);
+  const expected = benchmarkExpected(snap);
 
   let benchmark = 0;
   let benchmarkSource: BenchmarkSource = "none";

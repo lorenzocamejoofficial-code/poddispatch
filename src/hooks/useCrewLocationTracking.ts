@@ -58,17 +58,22 @@ export function useCrewLocationTracking(enabled: boolean, profileId: string | nu
     };
   }, []);
 
-  /** Explicitly trigger the browser permission prompt. */
-  const requestPermission = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      () => setPermission("granted"),
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) setPermission("denied");
-      },
-      { enableHighAccuracy: true, timeout: 20_000 }
-    );
-  };
+  /**
+   * Explicitly trigger the browser permission prompt. Resolves true once the
+   * device hands over a position, false when it is blocked or unavailable.
+   */
+  const requestPermission = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) { resolve(false); return; }
+      navigator.geolocation.getCurrentPosition(
+        () => { setPermission("granted"); resolve(true); },
+        (err) => {
+          if (err.code === err.PERMISSION_DENIED) setPermission("denied");
+          resolve(false);
+        },
+        { enableHighAccuracy: true, timeout: 20_000 }
+      );
+    });
 
   // Auto-request on entering the crew workspace while on shift, so browsers that
   // don't persist the grant (notably iOS Safari) re-prompt themselves instead of

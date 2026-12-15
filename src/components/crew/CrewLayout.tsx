@@ -14,6 +14,8 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { PageTour } from "@/components/tour/PageTour";
 import { supabase } from "@/integrations/supabase/client";
+import { LocationHelpDialog } from "@/components/crew/LocationHelpDialog";
+import { toast } from "sonner";
 
 const crewNav = [
   { path: "/crew-dashboard", label: "Crew Dashboard", icon: LayoutDashboard, badgeKey: "dashboard" as const },
@@ -46,6 +48,7 @@ export function CrewLayout({ children }: { children: ReactNode }) {
     ? crewNav.filter((i) => i.path === "/crew-certifications")
     : crewNav;
   const [helpOpen, setHelpOpen] = useState(false);
+  const [locationHelpOpen, setLocationHelpOpen] = useState(false);
   const [displayName, setDisplayName] = useState<string>("");
 
   useEffect(() => {
@@ -148,17 +151,30 @@ export function CrewLayout({ children }: { children: ReactNode }) {
               <MapPin className="h-4 w-4 text-primary shrink-0" />
               <p className="flex-1 min-w-[12rem] text-xs text-muted-foreground">
                 {permission === "denied"
-                  ? "Location is blocked for this site, so dispatch can't see your unit on the fleet map. Enable location in your browser settings, then reload."
+                  ? "Location is blocked on this device, so dispatch can't see your unit on the fleet map."
                   : "Share your location so dispatch can see your unit on the live fleet map while you're on shift."}
               </p>
-              {permission !== "denied" && (
+              {permission === "denied" ? (
+                <Button size="sm" onClick={() => setLocationHelpOpen(true)}>
+                  Turn on location
+                </Button>
+              ) : (
                 <Button size="sm" onClick={requestPermission}>
-                  Enable location
+                  Allow location
                 </Button>
               )}
             </div>
           </div>
         )}
+        <LocationHelpDialog
+          open={locationHelpOpen}
+          onOpenChange={setLocationHelpOpen}
+          onCheckAgain={async () => {
+            const ok = await requestPermission();
+            if (ok) { setLocationHelpOpen(false); toast.success("Location is on"); }
+            else toast.error("Location is still blocked", { description: "Finish the steps above, then tap Check again." });
+          }}
+        />
         <ContextualHelpPanel routeKey={location.pathname} open={helpOpen} onOpenChange={setHelpOpen} />
         {/* Anyone in the crew workspace gets the crew tours, whatever their admin role is. */}
         <PageTour roleOverride="crew" />

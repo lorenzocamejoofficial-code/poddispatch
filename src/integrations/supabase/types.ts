@@ -766,6 +766,7 @@ export type Database = {
           emergency_billing_reviewed_by: string | null
           emergency_event_summary: string | null
           expected_revenue: number | null
+          expected_revenue_source: string | null
           exported_at: string | null
           extras_charge: number | null
           has_emergency_event: boolean
@@ -872,6 +873,7 @@ export type Database = {
           emergency_billing_reviewed_by?: string | null
           emergency_event_summary?: string | null
           expected_revenue?: number | null
+          expected_revenue_source?: string | null
           exported_at?: string | null
           extras_charge?: number | null
           has_emergency_event?: boolean
@@ -977,6 +979,7 @@ export type Database = {
           emergency_billing_reviewed_by?: string | null
           emergency_event_summary?: string | null
           expected_revenue?: number | null
+          expected_revenue_source?: string | null
           exported_at?: string | null
           extras_charge?: number | null
           has_emergency_event?: boolean

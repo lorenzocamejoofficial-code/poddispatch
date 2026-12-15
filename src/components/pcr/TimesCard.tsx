@@ -44,10 +44,12 @@ export function getTimeSequenceWarnings(trip: any): Set<string> {
 
 interface TimesCardProps {
   trip: any;
-  recordTime: (field: string, status?: string) => Promise<void>;
+  recordTime: (field: string, status?: string) => Promise<boolean | void>;
   updateField: (field: string, value: any) => Promise<void>;
   updateMultipleFields?: (fields: Record<string, any>) => Promise<void>;
   isReadOnly?: boolean;
+  /** Columns whose on-screen value has not been stored (a save failed). */
+  unsavedFields?: Set<string>;
 }
 
 function hasSavedVitals(trip: any): boolean {
@@ -88,7 +90,7 @@ const BILLING_MIRROR: Record<string, string> = {
   arrived_dropoff_at: "dropped_at",
 };
 
-export function TimesCard({ trip, recordTime, updateField, updateMultipleFields, isReadOnly = false }: TimesCardProps) {
+export function TimesCard({ trip, recordTime, updateField, updateMultipleFields, isReadOnly = false, unsavedFields }: TimesCardProps) {
   const [editingField, setEditingField] = useState<string | null>(null);
   const [odometerWarning, setOdometerWarning] = useState<string | null>(null);
   const [manualMilesOverride, setManualMilesOverride] = useState(false);
@@ -141,7 +143,9 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
       });
       return;
     }
-    await recordTime(field, status);
+    const saved = await recordTime(field, status);
+    // The tap did not reach the server: nothing else may be written for it.
+    if (saved === false) return;
     // Write billing-mirror field with the same timestamp
     const mirrorField = BILLING_MIRROR[field];
     if (mirrorField) {
@@ -252,6 +256,9 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
           const ttKey = (btn as any).tooltipKey || TOOLTIP_MAP[btn.field];
           const tooltipText = ttKey ? PCR_TOOLTIPS[ttKey] : undefined;
           const hasSequenceWarning = recorded && sequenceWarnings.has(btn.field);
+          // The value on screen is not stored: never show it as recorded.
+          const notSaved = !!unsavedFields?.has(btn.field);
+          const needsVitals = btn.field === "arrived_dropoff_at" && !recorded && !isReadOnly && !hasSavedVitals(trip);
 
           return (
             <div key={`${btn.field}-${idx}`} className="space-y-1">
@@ -260,8 +267,9 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
                   variant={recorded ? "outline" : "default"}
                   className={cn(
                     "flex-1 min-w-0 h-14 text-base justify-start gap-3",
-                    recorded && !hasSequenceWarning && "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400",
-                    hasSequenceWarning && "border-destructive/60 bg-destructive/5 text-destructive dark:border-destructive/40 dark:bg-destructive/10 dark:text-destructive"
+                    notSaved && "border-destructive bg-destructive/10 text-destructive",
+                    recorded && !notSaved && !hasSequenceWarning && "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400",
+                    hasSequenceWarning && !notSaved && "border-destructive/60 bg-destructive/5 text-destructive dark:border-destructive/40 dark:bg-destructive/10 dark:text-destructive"
                   )}
                   onClick={() => {
                     if (!recorded) handleTimeTap(btn.field, btn.status);
@@ -269,7 +277,7 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
                   disabled={recorded}
                 >
                   {recorded ? (
-                    hasSequenceWarning ? <AlertTriangle className="h-5 w-5 shrink-0" /> : <Check className="h-5 w-5 shrink-0" />
+                    hasSequenceWarning || notSaved ? <AlertTriangle className="h-5 w-5 shrink-0" /> : <Check className="h-5 w-5 shrink-0" />
                   ) : (
                     <Clock className="h-5 w-5 shrink-0" />
                   )}
@@ -306,6 +314,16 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
                   </div>
                 )}
               </div>
+              {notSaved && (
+                <p className="ml-1 text-xs font-semibold text-destructive" role="alert">
+                  Not saved — this {recorded ? "time" : "change"} has not reached the server. Tap Retry at the top of this page.
+                </p>
+              )}
+              {needsVitals && (
+                <p className="ml-1 text-xs text-muted-foreground">
+                  Needs one saved set of vitals first.
+                </p>
+              )}
               {isEditing && (
                 <div className="ml-1">
                   <Input
@@ -365,9 +383,13 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
               step="0.1"
               defaultValue={trip.odometer_at_scene ?? ""}
               placeholder="0.0"
-              className="h-11"
+              aria-invalid={!!unsavedFields?.has("odometer_at_scene")}
+              className={cn("h-11", unsavedFields?.has("odometer_at_scene") && "border-destructive focus-visible:ring-destructive")}
               onBlur={(e) => handleOdometerBlur("odometer_at_scene", e.target.value)}
             />
+            {unsavedFields?.has("odometer_at_scene") && (
+              <p className="mt-1 text-xs text-destructive" role="alert">Not saved — tap Retry at the top of this page.</p>
+            )}
           </div>
           <div className="min-w-0">
             <label className="text-sm font-medium text-muted-foreground mb-1 block flex items-center">
@@ -378,9 +400,13 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
               step="0.1"
               defaultValue={trip.odometer_at_destination ?? ""}
               placeholder="0.0"
-              className="h-11"
+              aria-invalid={!!unsavedFields?.has("odometer_at_destination")}
+              className={cn("h-11", unsavedFields?.has("odometer_at_destination") && "border-destructive focus-visible:ring-destructive")}
               onBlur={(e) => handleOdometerBlur("odometer_at_destination", e.target.value)}
             />
+            {unsavedFields?.has("odometer_at_destination") && (
+              <p className="mt-1 text-xs text-destructive" role="alert">Not saved — tap Retry at the top of this page.</p>
+            )}
           </div>
           <div className="min-w-0">
             <label className="text-sm font-medium text-muted-foreground mb-1 block flex items-center">

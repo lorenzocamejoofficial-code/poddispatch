@@ -173,7 +173,7 @@ export function useMissingMoneyScan() {
       // allowed (or what we expected) against what actually arrived.
       const paidShortQuery = applyClaimScope(supabase
         .from("claim_records" as any)
-        .select("id, patient_id, payer_name, payer_type, payer_class, run_date, status, total_charge, expected_revenue, allowed_amount, amount_paid, patient_responsibility_amount, write_off_amount, adjustment_codes, hcpcs_codes, origin_zip, odometer_at_scene, odometer_at_destination")
+        .select("id, patient_id, payer_name, payer_type, payer_class, run_date, status, total_charge, expected_revenue, expected_revenue_source, allowed_amount, amount_paid, patient_responsibility_amount, write_off_amount, adjustment_codes, hcpcs_codes, origin_zip, odometer_at_scene, odometer_at_destination")
         .eq("status", "paid")
         .gte("run_date", ninetyDaysAgo)
         .limit(500));
@@ -377,7 +377,7 @@ export function useMissingMoneyScan() {
       const cat6Items: MissingMoneyItem[] = ((paidClaims ?? []) as any[])
         .map((c: any) => {
           const cents = feeExpected.get(c.id);
-          return { c, fee: cents != null, u: evaluateUnderpayment(cents != null ? { ...c, expected_revenue: cents / 100 } : c) };
+          return { c, fee: cents != null, u: evaluateUnderpayment(cents != null ? { ...c, expected_revenue: cents / 100, expected_revenue_source: "medicare_fee_schedule" } : c) };
         })
         .filter(({ u }) => u.isShort)
         .map(({ c, u, fee }) => ({

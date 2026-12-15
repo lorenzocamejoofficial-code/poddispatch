@@ -9,6 +9,9 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { MedicSelector } from "@/components/pcr/MedicSelector";
 import { canThirdMemberAttend } from "@/lib/crew-roles";
 import { TimesCard } from "@/components/pcr/TimesCard";
+import { pcrFieldLabel } from "@/lib/pcr-field-label";
+import { buildPcrRequirements } from "@/lib/pcr-requirements";
+import { PcrRequirementsChecklist } from "@/components/pcr/PcrRequirementsChecklist";
 import { getTimeSequenceWarnings } from "@/components/pcr/TimesCard";
 import { PatientInfoCard } from "@/components/pcr/PatientInfoCard";
 import { VitalsCard } from "@/components/pcr/VitalsCard";
@@ -46,7 +49,7 @@ import { logAuditEvent } from "@/lib/audit-logger";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { ChevronLeft, Check, Loader2, Send, AlertCircle, Lock, AlertTriangle, Eye, Ban } from "lucide-react";
+import { ChevronLeft, Check, Loader2, Send, AlertCircle, Lock, AlertTriangle, Eye, Ban, WifiOff } from "lucide-react";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { NemsisValidationPanel } from "@/components/nemsis/NemsisValidationPanel";
@@ -883,7 +886,7 @@ export default function PCRPage() {
     setTimeout(() => navigate(exitPath), 2000);
   }, [navigate, exitPath]);
 
-  const { trip, loading, saving, accessDeniedByRLS, unsavedFieldCount, retryFailedSaves, updateField, updateMultipleFields, recordTime, refetch, markAccessRevoked } =
+  const { trip, loading, loadError, saving, accessDeniedByRLS, unsavedFieldCount, unsavedFields, retryFailedSaves, updateField, updateMultipleFields, recordTime, refetch, markAccessRevoked } =
     usePCRData(tripId, handleTruckOrCrewChanged, handleRunCancelled);
   const refetchRef = useRef(refetch);
   useEffect(() => { refetchRef.current = refetch; }, [refetch]);
@@ -893,18 +896,31 @@ export default function PCRPage() {
   // Phase 3 — Fix one: explicit crew-side access verification once trip data loads.
   // For non-crew roles (dispatcher/owner/biller/creator) skip entirely.
   const [crewAccessDenied, setCrewAccessDenied] = useState(false);
+  // The assignment check itself failed (offline, timeout): show a retry, never "not assigned".
+  const [crewCheckFailed, setCrewCheckFailed] = useState(false);
+  const [crewCheckAttempt, setCrewCheckAttempt] = useState(0);
   const accessCheckedTripRef = useRef<string | null>(null);
   useEffect(() => {
     if (!trip?.id || !profileId) return;
     if (role !== "crew") return;
-    if (accessCheckedTripRef.current === trip.id) return;
-    accessCheckedTripRef.current = trip.id;
+    const checkKey = `${trip.id}:${crewCheckAttempt}`;
+    if (accessCheckedTripRef.current === checkKey) return;
+    accessCheckedTripRef.current = checkKey;
     (async () => {
-      const { data: crewRows } = await supabase
-        .from("crews")
-        .select("id, member1_id, member2_id, member3_id")
-        .eq("active_date", trip.run_date)
-        .or(`member1_id.eq.${profileId},member2_id.eq.${profileId},member3_id.eq.${profileId}`);
+      let crewRows: { id: string }[] | null = null;
+      try {
+        const res = await supabase
+          .from("crews")
+          .select("id, member1_id, member2_id, member3_id")
+          .eq("active_date", trip.run_date)
+          .or(`member1_id.eq.${profileId},member2_id.eq.${profileId},member3_id.eq.${profileId}`);
+        if (res.error) throw res.error;
+        crewRows = res.data;
+      } catch {
+        setCrewCheckFailed(true);
+        return;
+      }
+      setCrewCheckFailed(false);
       if (!crewRows || crewRows.length === 0) {
         setCrewAccessDenied(true);
         return;
@@ -918,7 +934,7 @@ export default function PCRPage() {
       const matched = crewRows.some(c => allowedIds.has(c.id));
       setCrewAccessDenied(!matched);
     })();
-  }, [trip?.id, trip?.run_date, trip?.crew_id, (trip as any)?.original_crew_id, (trip as any)?.handoff_target_crew_id, profileId, role]);
+  }, [trip?.id, trip?.run_date, trip?.crew_id, (trip as any)?.original_crew_id, (trip as any)?.handoff_target_crew_id, profileId, role, crewCheckAttempt]);
 
   // Resolve leg type from joined data or sessionStorage fallback
   const activeLegType = trip?.leg_type ?? sessionStorage.getItem("pcr_leg_type") ?? null;
@@ -1048,6 +1064,32 @@ export default function PCRPage() {
 
   if (loading) {
     return <Layout><div className="flex items-center justify-center min-h-[50vh]"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div></Layout>;
+  }
+
+  // The run or the assignment check could not be read. This is a connection
+  // problem, not an access decision, so offer a retry and never say "not assigned".
+  if ((!trip && loadError) || (!!trip && crewCheckFailed)) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[60vh] p-6">
+          <div className="w-full max-w-sm rounded-lg border bg-card p-6 text-center space-y-3 shadow-sm">
+            <div className="mx-auto h-12 w-12 rounded-full bg-muted flex items-center justify-center">
+              <WifiOff className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-semibold text-foreground">Couldn't load this run</p>
+            <p className="text-xs text-muted-foreground">
+              The connection dropped before we could check this run. Your assignment has not changed. Check your signal and try again.
+            </p>
+            <Button className="w-full mt-2" onClick={() => { if (!trip) refetch(); else setCrewCheckAttempt((n) => n + 1); }}>
+              Try again
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => navigate(exitPath)}>
+              Back to Dashboard
+            </Button>
+          </div>
+        </div>
+      </Layout>
+    );
   }
 
   // Phase 3 — Fix one + two: access denied (RLS hidden the row, or crew-side verification failed).
@@ -1307,7 +1349,7 @@ export default function PCRPage() {
     const payer = (trip as any).patient?.primary_payer ?? (trip as any).payer_type ?? null;
     const required = getRequiredFieldsForCard(tripTypeForReq, type, payer, trip);
     switch (type) {
-      case "times": return <TimesCard trip={trip} recordTime={recordTime} updateField={updateField} updateMultipleFields={updateMultipleFields} />;
+      case "times": return <TimesCard trip={trip} recordTime={recordTime} updateField={updateField} updateMultipleFields={updateMultipleFields} unsavedFields={unsavedFields} />;
       case "patient_info": return <PatientInfoCard trip={trip} updateField={updateField} refetch={refetch} />;
       case "vitals": return <VitalsCard trip={trip} updateField={updateField} />;
       case "condition_on_arrival": return <ConditionOnArrivalCard trip={trip} updateField={updateField} />;
@@ -1342,6 +1384,22 @@ export default function PCRPage() {
 
   // handleEmergencyUpgrade removed — now handled via crew dashboard useEmergencyUpgrade hook
 
+  // Audit-defense: ambulance / stretcher transports require a substantive
+  // narrative (≥150 chars) so "patient stable" one-liners don't trigger
+  // Medicare clinical-review audits. Non-stretcher chair-car / wheelchair
+  // transports are exempt.
+  const NARRATIVE_MIN_CHARS = 150;
+  const narrativeMinimumApplies = (): boolean => {
+    const tType = String(clinicalTransportType(trip, trip.trip_type || trip.pcr_type || "") || "").toLowerCase();
+    return !!trip.stretcher_placement ||
+      tType.includes("ift") ||
+      tType.includes("emergency") ||
+      tType.includes("dialysis") ||
+      tType.includes("discharge") ||
+      tType.includes("psych") ||
+      tType.includes("wound");
+  };
+
   // Only require completion of sections marked "required" by rules
   const getMissingItems = (): string[] => {
     const missing: string[] = [];
@@ -1358,22 +1416,10 @@ export default function PCRPage() {
     if (assignedCrewCount > 0 && !areAllCrewSigned(trip.signatures_json || [], assignedCrewCount)) {
       missing.push("Crew Signatures");
     }
-    // Audit-defense: ambulance / stretcher transports require a substantive
-    // narrative (≥150 chars) so "patient stable" one-liners don't trigger
-    // Medicare clinical-review audits. Non-stretcher chair-car / wheelchair
-    // transports are exempt.
-    const tType = String(clinicalTransportType(trip, trip.trip_type || trip.pcr_type || "") || "").toLowerCase();
-    const isAmbulanceLevel =
-      !!trip.stretcher_placement ||
-      tType.includes("ift") ||
-      tType.includes("emergency") ||
-      tType.includes("dialysis") ||
-      tType.includes("discharge") ||
-      tType.includes("psych") ||
-      tType.includes("wound");
+    const isAmbulanceLevel = narrativeMinimumApplies();
     const narrativeLen = (trip.narrative || "").trim().length;
-    if (isAmbulanceLevel && narrativeLen > 0 && narrativeLen < 150) {
-      missing.push(`Narrative too short (${narrativeLen}/150 chars. Medicare audit risk)`);
+    if (isAmbulanceLevel && narrativeLen > 0 && narrativeLen < NARRATIVE_MIN_CHARS) {
+      missing.push(`Narrative too short (${narrativeLen}/${NARRATIVE_MIN_CHARS} chars. Medicare audit risk)`);
     }
     return missing;
   };
@@ -1546,6 +1592,9 @@ export default function PCRPage() {
           <p className="text-[11px] text-destructive/80 mt-0.5">
             Your entries are still on screen but haven't reached the server. Check your connection and retry.
           </p>
+          <p className="text-[11px] font-medium text-destructive mt-1">
+            Not saved: {Array.from(unsavedFields).map(pcrFieldLabel).join(", ")}
+          </p>
         </div>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={retryFailedSaves} disabled={saving}>
           {saving ? "Retrying..." : "Retry"}
@@ -1586,6 +1635,19 @@ export default function PCRPage() {
   const requiredCards = cards.filter(c => getEffectiveCardRule(c.type).state === "required");
   const completedRequired = requiredCards.filter(c => isCardComplete(c)).length;
   const totalRequired = requiredCards.length;
+  // Shown before the crew starts, from the same checks Submit uses.
+  const requirementItems = buildPcrRequirements({
+    requiredSections: requiredCards.map((c) => ({ key: c.type, label: c.label, done: isCardComplete(c) })),
+    patientContactRecorded: !isPreContact,
+    hasSavedVitals: (trip.vitals_json || []).some((v: any) => !!v?.timestamp && v?.saved !== false),
+    odometerAtScene: trip.odometer_at_scene,
+    odometerAtDestination: trip.odometer_at_destination,
+    crewSignaturesRequired: !isQaFixMode && assignedCrewCount > 0,
+    crewSigned: areAllCrewSigned(trip.signatures_json || [], assignedCrewCount),
+    // Same condition as Submit: a required narrative, or one already started, must reach the minimum.
+    narrativeMinChars: narrativeMinimumApplies() && (requiredCards.some((c) => c.type === "narrative") || (trip.narrative || "").trim().length > 0) ? NARRATIVE_MIN_CHARS : null,
+    narrativeLength: (trip.narrative || "").trim().length,
+  });
 
   // Phase 2 — Full-page block when handoff is pending and current user is NOT
   // on the original crew (and not the target crew yet either).
@@ -1723,6 +1785,8 @@ export default function PCRPage() {
           <GaPcrFields companyId={trip.company_id} snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} focus={gaFocus} />
           {gaCheck && <GaValidationReport result={gaCheck} onGoTo={element => setGaFocus({ element, nonce: Date.now() })} />}
         </>}
+
+        {!isReadOnly && <PcrRequirementsChecklist items={requirementItems} />}
 
         <div className="space-y-3">
           {cards.map((card) => {

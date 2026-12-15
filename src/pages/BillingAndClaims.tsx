@@ -256,8 +256,12 @@ export default function BillingAndClaims() {
     return () => { cancelled = true; };
   }, [activeCompanyId]);
 
+  // Reloads overlap (a save, a sync, a tab change). Only the most recently
+  // started one may write state, or an older read can put pre-save values back.
+  const fetchDataSeq = useRef(0);
   const fetchData = useCallback(async () => {
     if (!simFlagResolved) return; // scope not known yet — avoid a wrong-scope read
+    const fetchSeq = ++fetchDataSeq.current;
     setLoading(true);
 
     // Creators have cross-tenant read on claim_records — scope explicitly, never rely on RLS alone.
@@ -338,6 +342,7 @@ export default function BillingAndClaims() {
     }]));
     const tMap = new Map((tripRows ?? []).map((t: any) => [t.id, t]));
 
+    if (fetchSeq !== fetchDataSeq.current) return;
     setClaims(
       ((claimRows ?? []) as any[]).map((c: any) => {
         const tripData = tMap.get(c.trip_id) as any;

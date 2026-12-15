@@ -4,6 +4,7 @@
  * Reads the shared CMS reference tables; writes nothing.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { benchmarkExpected } from "@/lib/underpayment";
 import { computeExpectedAllowed, type FeeRow, type RuralFlag } from "@/lib/expected-payment";
 
 export interface FeeScheduleClaim {
@@ -12,6 +13,7 @@ export interface FeeScheduleClaim {
   payer_class?: string | null;
   allowed_amount?: number | null;
   expected_revenue?: number | null;
+  expected_revenue_source?: string | null;
   hcpcs_codes?: string[] | null;
   origin_zip?: string | null;
   odometer_at_scene?: number | null;
@@ -23,7 +25,7 @@ const isMedicare = (c: FeeScheduleClaim) => [c.payer_type, c.payer_class].some((
 /** Returns claimId → expected allowed cents (only for claims it could price). */
 export async function loadFeeScheduleExpected(claims: FeeScheduleClaim[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  const targets = claims.filter((c) => isMedicare(c) && !(Number(c.allowed_amount) > 0) && !(Number(c.expected_revenue) > 0) && c.origin_zip && (c.hcpcs_codes ?? []).length);
+  const targets = claims.filter((c) => isMedicare(c) && !(Number(c.allowed_amount) > 0) && !(benchmarkExpected(c) > 0) && c.origin_zip && (c.hcpcs_codes ?? []).length);
   if (!targets.length) return out;
   const zips = [...new Set(targets.map((c) => String(c.origin_zip).slice(0, 5)))];
   const { data: zipRows, error: zErr } = await supabase.from("cms_zip_locality").select("zip5, carrier, locality, rural_flag, effective_year").in("zip5", zips);

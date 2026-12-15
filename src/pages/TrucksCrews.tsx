@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { FleetMaintenanceSection } from "@/components/fleet/FleetMaintenanceSection";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { getLocalToday } from "@/lib/local-date";
@@ -428,7 +428,10 @@ export default function TrucksCrews() {
   const [copying, setCopying] = useState(false);
   const copyRange = crewExtensionRange(copySourceWeekRef || weekDates[0], copyHorizon);
 
+  // Only the most recently started load may write state (see useSchedulingStore).
+  const fetchAllSeq = useRef(0);
   const fetchAll = useCallback(async () => {
+    const seq = ++fetchAllSeq.current;
     const startDate = weekDates[0];
     const endDate = weekDates[6];
 
@@ -496,6 +499,7 @@ export default function TrucksCrews() {
       };
     });
 
+    if (seq !== fetchAllSeq.current) return;
     setTrucks(t ?? []);
     setProfiles(profileOptions);
     setCrews((c ?? []).map((cr: any) => ({

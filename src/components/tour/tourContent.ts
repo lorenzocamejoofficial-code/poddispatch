@@ -325,7 +325,7 @@ export const PAGE_TOURS: PageTour[] = [
     steps: [
       {
         title: "Step 1 — Read your runs",
-        body: "Today's assigned runs are listed in order. Tap one to open the PCR.",
+        body: "Today's assigned runs are listed in order. Tap a run to see its actions. To document it, open PCR in the menu and pick the run.",
       },
       {
         title: "Step 2 — Tap timestamps in order",

@@ -1,3 +1,4 @@
+import { unitLabel } from "@/lib/unit-label";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -182,7 +183,7 @@ export default function CrewInspectionChecklist() {
 
       // Create dispatch alert
       const { error: dispatchAlertError } = await supabase.from("alerts").insert({
-        message: `Unit ${truckName} pre-trip inspection flagged ${missingCount} missing item(s), ${profileName}. Dispatcher acknowledgment required.`,
+        message: `${unitLabel(truckName)} pre-trip inspection flagged ${missingCount} missing item(s), ${profileName}. Dispatcher acknowledgment required.`,
         severity: "red",
         truck_id: truckId,
         company_id: companyId,
@@ -203,7 +204,7 @@ export default function CrewInspectionChecklist() {
     } else {
       // Green alert — auto-dismiss after 2h
       const { error: greenAlertError } = await supabase.from("alerts").insert({
-        message: `Unit ${truckName} pre-trip inspection complete, ${profileName}. ${checkedItems.length} items checked, all present.`,
+        message: `${unitLabel(truckName)} pre-trip inspection complete, ${profileName}. ${checkedItems.length} items checked, all present.`,
         severity: "green",
         truck_id: truckId,
         company_id: companyId,

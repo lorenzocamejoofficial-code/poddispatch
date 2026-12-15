@@ -82,3 +82,21 @@ describe("evaluateUnderpayment", () => {
     expect(r.shortfall).toBe(150);
   });
 });
+
+describe("expected revenue that only mirrors the billed charge", () => {
+  it("is never used as an underpayment benchmark", () => {
+    const r = evaluateUnderpayment({
+      total_charge: 368.14,
+      expected_revenue: 368.14,
+      expected_revenue_source: "billed_charge",
+      amount_paid: 250,
+    });
+    expect(r.benchmarkSource).toBe("none");
+    expect(r.isShort).toBe(false);
+  });
+  it("still benchmarks against a deliberate expected amount", () => {
+    const r = evaluateUnderpayment({ total_charge: 900, expected_revenue: 400, expected_revenue_source: null, amount_paid: 250 });
+    expect(r.benchmarkSource).toBe("expected");
+    expect(r.isShort).toBe(true);
+  });
+});

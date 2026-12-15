@@ -2,6 +2,7 @@
 // Inputs are aggregated from the trip record, attached patient, equipment
 // usage, ICD-10 codes, PCS-on-file status, and crew observations.
 
+import { unitLabel } from "@/lib/unit-label";
 import {
   LEVEL_OF_CONSCIOUSNESS,
   SKIN_CONDITIONS,
@@ -240,7 +241,7 @@ export function generateNarrative(input: NarrativeInput): string {
     : tType ? `a scheduled ${tType.replace(/_/g, " ")} transport`
     : "a non-emergency transport";
 
-  const s1 = `Unit ${input.truckName} was dispatched at ${fmtTime(input.dispatchTime)} for ${dispatchKind} and made patient contact at ${fmtTime(input.patientContactTime || input.atSceneTime)}`;
+  const s1 = `${unitLabel(input.truckName)} was dispatched at ${fmtTime(input.dispatchTime)} for ${dispatchKind} and made patient contact at ${fmtTime(input.patientContactTime || input.atSceneTime)}`;
 
   // ---------- Sentence 2: clinical picture — age/sex + diagnoses + complaint ----------
   const patientPhrase = [ageStr, sexStr].filter(Boolean).join(" ") || "patient";

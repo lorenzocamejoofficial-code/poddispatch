@@ -1129,10 +1129,9 @@ export default function Scheduling() {
         .delete()
         .eq("leg_id", activeId)
         .eq("run_date", selectedDate);
-      if (error) {
-        toast.error("Assignment failed — reverting");
-        refresh();
-      }
+      if (error) toast.error("Assignment failed — reverting");
+      // Reload either way so the board shows what the server stored.
+      refresh();
       return;
     }
 
@@ -1237,8 +1236,10 @@ export default function Scheduling() {
         console.error("Assignment error:", error);
         toast.error(`Assignment failed: ${error.message}`);
       }
-      refresh();
     }
+    // Always reload from the server once the write settles, so the board shows
+    // what was stored rather than depending on a live update arriving.
+    refresh();
   };
 
   // ── Daily Ops Snapshot metrics ──

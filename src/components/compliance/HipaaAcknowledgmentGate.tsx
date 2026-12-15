@@ -26,6 +26,9 @@ export function HipaaAcknowledgmentGate({
   const [accepted, setAccepted] = useState<boolean | null>(null); // null = loading
   const [checked, setChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // The lookup failed (offline). Not the same as "never acknowledged".
+  const [checkFailed, setCheckFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // System creators and owners already accepted BAA during signup — skip gate
   // unless this is a crew-workspace route, where everyone rides under the same rules.
@@ -37,16 +40,23 @@ export function HipaaAcknowledgmentGate({
       return;
     }
 
+    let cancelled = false;
+    setCheckFailed(false);
     (async () => {
-      const { data } = await supabase
+      // limit(1), not maybeSingle: a user with two acknowledgment rows must
+      // still count as acknowledged instead of being asked again every sign-in.
+      const { data, error } = await supabase
         .from("legal_acceptances")
         .select("id")
         .eq("user_id", user.id)
         .eq("agreement_type", AGREEMENT_TYPE)
-        .maybeSingle();
-      setAccepted(!!data);
+        .limit(1);
+      if (cancelled) return;
+      if (error) { setCheckFailed(true); return; }
+      setAccepted((data ?? []).length > 0);
     })();
-  }, [user, skipGate]);
+    return () => { cancelled = true; };
+  }, [user?.id, skipGate, attempt]);
 
   const handleAccept = async () => {
     if (!user || !activeCompanyId) return;
@@ -68,6 +78,21 @@ export function HipaaAcknowledgmentGate({
     setAccepted(true);
     setSubmitting(false);
   };
+
+  // Could not check: offer a retry instead of asking an acknowledged user again.
+  if (checkFailed && accepted !== true) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-sm">
+          <CardContent className="space-y-3 p-6 text-center">
+            <p className="text-sm font-semibold">Couldn't check your HIPAA acknowledgment</p>
+            <p className="text-xs text-muted-foreground">The connection dropped. Check your signal and try again.</p>
+            <Button className="w-full" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   // Loading state
   if (accepted === null) {
