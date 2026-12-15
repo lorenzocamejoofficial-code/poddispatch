@@ -7947,6 +7947,18 @@ export type Database = {
       }
       get_my_company_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_my_role: { Args: Record<PropertyKey, never>; Returns: string }
+      get_vendor_submitter_envelope: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          contact_name: string
+          contact_phone: string
+          receiver_id: string
+          receiver_name: string
+          submitter_id: string
+          submitter_name: string
+          test_mode: boolean
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

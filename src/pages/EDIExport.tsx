@@ -1,3 +1,4 @@
+import { loadVendorSubmitter, VENDOR_SUBMITTER_LOAD_ERROR } from "@/lib/vendor-submitter";
 import { useEffect, useState, useCallback } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -129,6 +130,8 @@ export default function EDIExport() {
   const [einLocked, setEinLocked] = useState(false);
   const [npiLocked, setNpiLocked] = useState(false);
   const [testMode, setTestMode] = useState(false);
+  // True when the vendor lookup itself failed (distinct from "not configured").
+  const [vendorLoadFailed, setVendorLoadFailed] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [rejectionTarget, setRejectionTarget] = useState<{ id: string; label: string } | null>(null);
@@ -291,11 +294,11 @@ export default function EDIExport() {
     // Pull GLOBAL vendor submitter from vendor_clearinghouse_settings. This is
     // PodDispatch's registered Office Ally identity (singleton row). Same for
     // every customer — never per-tenant.
-    const { data: vendor } = await supabase
-      .from("vendor_clearinghouse_settings" as any)
-      .select("submitter_id, submitter_name, contact_name, contact_phone, receiver_id, receiver_name, test_mode")
-      .limit(1)
-      .maybeSingle();
+    // Read through the narrow envelope lookup: the vendor settings table is
+    // creator-only, so owners/billers get just the fields the 837P prints.
+    const vendorResult = await loadVendorSubmitter();
+    setVendorLoadFailed(vendorResult.status === "error");
+    const vendor = vendorResult.status === "ok" ? vendorResult.envelope : null;
     if (vendor) {
       const row = vendor as any;
       // OATEST / test-mode envelope is a creator-only diagnostic. Real
@@ -350,6 +353,10 @@ export default function EDIExport() {
     const provErrs = validateProviderInfo(providerInfo);
     if (provErrs.length > 0) {
       toast.error("Billing Provider invalid:\n" + provErrs.join("\n"), { duration: 8000 });
+      return;
+    }
+    if (vendorLoadFailed) {
+      toast.error(VENDOR_SUBMITTER_LOAD_ERROR, { duration: 8000 });
       return;
     }
     const subErrs = validateSubmitterInfo(submitterInfo);
@@ -783,6 +790,10 @@ export default function EDIExport() {
     const provErrs = validateProviderInfo(providerInfo);
     if (provErrs.length > 0) {
       toast.error("Billing Provider invalid:\n" + provErrs.join("\n"), { duration: 8000 });
+      return;
+    }
+    if (vendorLoadFailed) {
+      toast.error(VENDOR_SUBMITTER_LOAD_ERROR, { duration: 8000 });
       return;
     }
     const subErrs = validateSubmitterInfo(submitterInfo);

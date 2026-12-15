@@ -14,6 +14,7 @@
  * That guarantees every customer's claim looks like the OATEST file that
  * already passed Office Ally's scrubber.
  */
+import { loadVendorSubmitter, VENDOR_SUBMITTER_LOAD_ERROR } from "@/lib/vendor-submitter";
 import { supabase } from "@/integrations/supabase/client";
 import {
   generateEDI837P,
@@ -70,18 +71,17 @@ export async function queueClaimsForSubmission(
   }
 
   // ── 1. Provider (per-tenant) + Submitter (global vendor) ──────────────
-  const [{ data: company }, { data: vendor }] = await Promise.all([
+  const [{ data: company }, vendorResult] = await Promise.all([
     supabase
       .from("companies")
       .select("name, npi_number, ein_number, state_of_operation, address_street, address_city, address_state, address_zip, is_sandbox, creator_test_tenant")
       .eq("id", companyId)
       .maybeSingle(),
-    supabase
-      .from("vendor_clearinghouse_settings" as any)
-      .select("submitter_id, submitter_name, contact_name, contact_phone, receiver_id, receiver_name")
-      .limit(1)
-      .maybeSingle(),
+    // Narrow envelope lookup: the vendor settings table is creator-only.
+    loadVendorSubmitter(),
   ]);
+  if (vendorResult.status === "error") return { ...EMPTY, setupErrors: [VENDOR_SUBMITTER_LOAD_ERROR] };
+  const vendor = vendorResult.status === "ok" ? vendorResult.envelope : null;
 
   const providerInfo: ProviderInfo = {
     npi: (company as any)?.npi_number ?? "",
