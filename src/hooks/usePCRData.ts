@@ -269,8 +269,8 @@ export function usePCRData(
       // If an audit row exists for this trip id, the row exists in the DB but RLS
       // is hiding it from the current user.
       try {
-        const { data: auditRow, error: probeErr } = await supabase
-          .from("audit_logs")
+        const { data: auditRow, error: probeErr } = await (supabase as any)
+          .rpc("tenant_audit_logs")
           .select("id")
           .eq("record_id", tripId)
           .limit(1)

@@ -26,3 +26,4 @@
 - Creator simulation entry points share enterCreatorSimulation and the existing guarded RPC before hard navigation to /dispatch — why: generic company switching reloads the creator home instead of the simulation workspace.
 - Coverage checks go via the `CoverageProvider` seam (`_shared/coverage/providers.ts`); COB changes only on a review click — why: Office Ally drops in, no auto-billing.
 - Money-loop rules are data, not code: pre-dispatch docs via `evaluateDispatchDocuments` + company `document_checklist_items`; denials via `routeDenial` + `denial_routing_rules` (unmatched → needs_mapping); RSNAT PA in esMD-ready `prior_auth_requests` — why: biller-owned rules must never be hard-coded.
+- Creator-only columns are hidden by column grants; tenants read the audit trail via `tenant_audit_logs()`; details in src/lib/AGENTS.md — why: operator data must not reach tenants.

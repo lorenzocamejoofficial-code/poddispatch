@@ -233,12 +233,23 @@ Deno.serve(async (req) => {
       auditLogs = await fetchAll((from, to) =>
         admin
           .from("audit_logs")
-          .select("id, action, actor_email, table_name, record_id, notes, created_at")
+          .select("id, action, actor_user_id, actor_email, table_name, record_id, notes, created_at")
           .eq("company_id", company_id)
           .in("record_id", auditScopeIds)
           .order("created_at", { ascending: true })
           .range(from, to)
       );
+    }
+
+    // Platform staff appear as "PodDispatch Support" in a tenant's export; the
+    // account id never leaves the server.
+    if (auditLogs.length > 0) {
+      const { data: creators } = await admin.from("system_creators").select("user_id");
+      const creatorIds = new Set((creators ?? []).map((c: any) => c.user_id));
+      auditLogs = auditLogs.map(({ actor_user_id, ...row }: any) => ({
+        ...row,
+        actor_email: actor_user_id && creatorIds.has(actor_user_id) ? "PodDispatch Support" : row.actor_email,
+      }));
     }
 
     // ---- Overrides ----

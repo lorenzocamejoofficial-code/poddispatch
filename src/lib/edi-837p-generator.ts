@@ -1000,17 +1000,17 @@ export function validateSubmitterInfo(info: SubmitterInfo): string[] {
   const errors: string[] = [];
   const sid = (info.submitter_id ?? "").trim();
   if (!sid) {
-    errors.push("Vendor Submitter ID is missing, configure it in vendor_clearinghouse_settings before exporting any 837P.");
+    errors.push("Vendor Submitter ID is missing. No 837P can be exported until PodDispatch support sets it up.");
   }
   if (!(info.submitter_name ?? "").trim()) {
-    errors.push("Vendor Submitter Name is missing, configure it in vendor_clearinghouse_settings.");
+    errors.push("Vendor Submitter Name is missing. Contact PodDispatch support.");
   }
   if (!(info.contact_name ?? "").trim()) {
-    errors.push("Vendor contact name is missing, configure it in vendor_clearinghouse_settings.");
+    errors.push("Vendor contact name is missing. Contact PodDispatch support.");
   }
   const phoneDigits = (info.contact_phone ?? "").replace(/\D/g, "");
   if (phoneDigits.length < 10) {
-    errors.push("Vendor contact phone must be at least 10 digits, configure it in vendor_clearinghouse_settings.");
+    errors.push("Vendor contact phone must be at least 10 digits. Contact PodDispatch support.");
   }
   return errors;
 }

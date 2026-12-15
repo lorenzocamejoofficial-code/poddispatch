@@ -84,9 +84,14 @@ export default function EmailActivity() {
   const load = async () => {
     setLoading(true);
     const scopedCompanyId = (await getActiveCompanyId()) ?? NO_COMPANY;
-    let q = supabase
-      .from("email_send_log")
-      .select("*")
+    // The provider's message id and raw error text are creator-only; owners
+    // read the remaining fields straight from the table.
+    let q = isCreator
+      ? (supabase as any).rpc("creator_email_send_log").select("*")
+      : (supabase as any)
+          .from("email_send_log")
+          .select("id, created_at, company_id, recipient_email, recipient_user_id, email_type, subject, from_address, from_name, status, attempted_at, sent_at");
+    q = q
       .eq("company_id", scopedCompanyId)
       .gte("created_at", rangeToSinceISO(range))
       .order("created_at", { ascending: false })
@@ -105,7 +110,7 @@ export default function EmailActivity() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [status, companyFilter, range]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [status, companyFilter, range, isCreator]);
   useEffect(() => { setPage(1); }, [status, companyFilter, range, recipient]);
 
   // Load company list for the filter (only useful for creators)
@@ -271,7 +276,9 @@ export default function EmailActivity() {
                           ? <span className="text-destructive">{r.error_message}</span>
                           : r.resend_email_id
                             ? <span className="font-mono text-muted-foreground">{r.resend_email_id}</span>
-                            : "—"}
+                            : !isCreator && (r.status === "failed" || r.status === "bounced")
+                              ? <span className="text-destructive">Not delivered</span>
+                              : "—"}
                       </TableCell>
                     </TableRow>
                   ))}

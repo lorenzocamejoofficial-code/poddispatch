@@ -52,7 +52,7 @@ export function SaaSMetricsTab() {
       let reactivations: any[] = [];
       if (realIds.length > 0) {
         const [{ data: subs }, { data: reacts }] = await Promise.all([
-          supabase.from("subscription_records").select("*").in("company_id", realIds),
+          (supabase as any).rpc("creator_subscription_records").select("*").in("company_id", realIds),
           supabase
             .from("subscription_status_history")
             .select("company_id, old_status, new_status, monthly_amount_cents, changed_at")

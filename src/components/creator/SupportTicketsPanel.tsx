@@ -74,8 +74,10 @@ export function SupportTicketsPanel() {
       setLoading(false);
       return;
     }
-    const { data: rows, error } = await supabase
-      .from("support_tickets")
+    // Full rows (creator-only notes included) come from the creator-only lookup;
+    // tenants cannot read that field from the table.
+    const { data: rows, error } = await (supabase as any)
+      .rpc("creator_support_tickets")
       .select("*")
       .in("company_id", realIds)
       .order("created_at", { ascending: false })

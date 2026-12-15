@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,12 +25,13 @@ interface RemittanceFile {
 
 interface ClearinghouseSnapshot {
   last_receive_at: string | null;
-  last_error: string | null;
+  last_error?: string | null;
   is_active: boolean | null;
   auto_receive_enabled: boolean | null;
 }
 
 export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
+  const { isSystemCreator } = useAuth();
   const [files, setFiles] = useState<RemittanceFile[]>([]);
   const [snapshot, setSnapshot] = useState<ClearinghouseSnapshot | null>(null);
   // test_mode is now a global vendor setting (vendor_clearinghouse_settings),
@@ -47,11 +49,19 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
         .eq("company_id", companyId)
         .order("imported_at", { ascending: false })
         .limit(10),
-      supabase
-        .from("clearinghouse_settings")
-        .select("last_receive_at, last_error, is_active, auto_receive_enabled")
-        .eq("company_id", companyId)
-        .maybeSingle(),
+      // The shared connection's raw error text is creator-only; creators get it
+      // from the creator lookup, everyone else reads the status fields only.
+      isSystemCreator
+        ? (supabase as any)
+            .rpc("creator_clearinghouse_settings")
+            .select("last_receive_at, last_error, is_active, auto_receive_enabled")
+            .eq("company_id", companyId)
+            .maybeSingle()
+        : supabase
+            .from("clearinghouse_settings")
+            .select("last_receive_at, is_active, auto_receive_enabled")
+            .eq("company_id", companyId)
+            .maybeSingle(),
       supabase
         .from("vendor_clearinghouse_settings" as any)
         .select("test_mode")
@@ -62,7 +72,7 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
     setSnapshot((chData as unknown as ClearinghouseSnapshot) ?? null);
     setVendorTestMode(((vendorData as any)?.test_mode) === true);
     setLoading(false);
-  }, [companyId]);
+  }, [companyId, isSystemCreator]);
 
   useEffect(() => {
     load();

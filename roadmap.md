@@ -15,3 +15,7 @@
 - Waiting on: biller checklist + CARC/RARC map (Rhonda), GA Medicaid crossover amount, esMD/HIH, Office Ally 270/271, Maps key, pricing numbers
 - [ ] Modifier/HCPCS check not yet shown on claim cards (logic only)
 - [ ] Signed-in walkthrough of new screens not verified (MFA)
+
+# Creator-side exposure lock-down (approved plan 2026-12-15)
+- [x] Findings 1-12 and decisions A-E built and checked against the live database as owner, crew, signed-out and creator
+- [ ] Signed-in walkthrough of creator screens (company detail, tickets, quarantine, email activity) not done (MFA)

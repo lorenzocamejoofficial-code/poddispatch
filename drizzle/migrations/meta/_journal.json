@@ -253,6 +253,34 @@
       "when": 1797372616075,
       "tag": "0035_vendor_submitter_envelope_fn",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797375419552,
+      "tag": "0036_creator_exposure_lockdown_step1",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797375542039,
+      "tag": "0037_creator_exposure_lockdown_step2",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797375659627,
+      "tag": "0038_creator_exposure_lockdown_step3",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797375712296,
+      "tag": "0039_tenant_audit_logs_allow_creator_in_company",
+      "breakpoints": true
     }
   ]
 }

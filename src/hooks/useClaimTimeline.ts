@@ -131,8 +131,9 @@ export function useClaimTimeline(claimId: string | null): ClaimTimelineData {
                 .eq("trip_id", tripId)
                 .order("changed_at", { ascending: false })
             : Promise.resolve({ data: [] as any[] }),
-          supabase
-            .from("audit_logs")
+          // Tenant audit read: creator actors appear as "PodDispatch Support".
+          (supabase as any)
+            .rpc("tenant_audit_logs")
             .select("id, action, actor_email, notes, created_at, table_name, record_id")
             .or(
               `record_id.eq.${claimId}${tripId ? `,record_id.eq.${tripId}` : ""}`

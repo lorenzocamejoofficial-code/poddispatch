@@ -1,3 +1,4 @@
+import { requireSystemCreator } from "../_shared/creator-gate.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,6 +30,14 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+
+  // Internal engineering notes: system creators only.
+  const gate = await requireSystemCreator(req);
+  if (gate.error) {
+    return new Response(JSON.stringify({ error: gate.error }), {
+      status: gate.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   return new Response(

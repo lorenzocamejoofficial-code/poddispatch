@@ -60,8 +60,8 @@ export function ReconciliationReportPanel() {
           .from("remittance_files" as any)
           .select("company_id, status, reconciled, reconciliation_variance")
           .gte("imported_at", sinceIso),
-        supabase
-          .from("remittance_quarantine" as any)
+        (supabase as any)
+          .rpc("creator_remittance_quarantine")
           .select("importing_company_id, status")
           .gte("created_at", sinceIso),
       ]);

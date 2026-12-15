@@ -7897,6 +7897,216 @@ export type Database = {
       }
       cancel_submission_queue: { Args: { p_queue_id: string }; Returns: Json }
       categorize_denial_code: { Args: { _code: string }; Returns: string }
+      creator_clearinghouse_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auto_receive_enabled: boolean
+          auto_send_enabled: boolean
+          clearinghouse_name: string
+          company_id: string
+          created_at: string
+          id: string
+          inbound_folder: string
+          is_active: boolean
+          is_configured: boolean
+          last_error: string | null
+          last_receive_at: string | null
+          last_send_at: string | null
+          outbound_folder: string
+          sftp_host: string
+          sftp_port: number
+          sftp_username: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "clearinghouse_settings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      creator_companies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address_city: string | null
+          address_state: string | null
+          address_street: string | null
+          address_zip: string | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          creator_test_tenant: boolean
+          current_software: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          ein_number: string | null
+          has_inhouse_biller: boolean | null
+          hipaa_privacy_officer: string | null
+          id: string
+          is_sandbox: boolean
+          medicare_enrolled: boolean | null
+          medicare_specialty: string | null
+          name: string
+          nemsis_certification: boolean
+          npi_number: string | null
+          npi_registered_name: string | null
+          npi_verified: boolean | null
+          oig_excluded: boolean | null
+          oig_exclusion_details: string | null
+          onboarding_status: Database["public"]["Enums"]["onboarding_status"]
+          owner_email: string | null
+          owner_user_id: string | null
+          payer_mix_facility: number | null
+          payer_mix_medicaid: number | null
+          payer_mix_medicare: number | null
+          payer_mix_private: number | null
+          rejected_at: string | null
+          rejected_reason: string | null
+          service_area_type: string | null
+          state_ems_agency_number: string | null
+          state_ems_license_state: string | null
+          state_of_operation: string | null
+          suspended_at: string | null
+          suspended_by: string | null
+          suspended_reason: string | null
+          truck_count: number | null
+          verification_checked_at: string | null
+          verified_by: string | null
+          years_in_operation: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "companies"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      creator_email_send_log: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attempted_at: string
+          company_id: string
+          created_at: string
+          email_type: Database["public"]["Enums"]["email_type"]
+          error_message: string | null
+          from_address: string
+          from_name: string | null
+          id: string
+          recipient_email: string
+          recipient_user_id: string | null
+          resend_email_id: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["email_send_status"]
+          subject: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "email_send_log"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      creator_remittance_quarantine: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          billing_npi_in_file: string | null
+          claim_status_code: string | null
+          created_at: string
+          expected_billing_npi: string | null
+          file_name: string | null
+          file_type: string
+          id: string
+          importing_company_id: string | null
+          matched_company_id: string | null
+          paid_amount: number | null
+          patient_control_number: string | null
+          patient_responsibility: number | null
+          payer_claim_control_number: string | null
+          posted_to_claim_id: string | null
+          quarantine_reason: string
+          raw_clp_segment: string | null
+          remittance_file_id: string | null
+          resolution_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "remittance_quarantine"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      creator_subscription_records: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approval_grace_deadline: string | null
+          cancel_at_period_end: boolean
+          cancel_feedback: string | null
+          cancel_reason: string | null
+          canceled_at: string | null
+          company_id: string
+          comped_at: string | null
+          comped_by: string | null
+          comped_reason: string | null
+          created_at: string
+          current_period_end: string | null
+          id: string
+          is_comped: boolean
+          is_founding: boolean
+          last_payment_at: string | null
+          last_payment_status: string | null
+          monthly_amount_cents: number
+          plan_id: string
+          provider: string
+          provider_customer_id: string | null
+          provider_subscription_id: string | null
+          reactivation_deadline: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          subscription_status: string
+          trial_ends_at: string | null
+          trial_expired_at: string | null
+          trial_skipped: boolean
+          trial_started_at: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "subscription_records"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      creator_support_tickets: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          category: string | null
+          client_context: Json | null
+          company_id: string
+          created_at: string
+          creator_notes: string | null
+          id: string
+          page_path: string | null
+          resolved_at: string | null
+          severity: string
+          status: string
+          subject: string | null
+          ticket_number: string | null
+          trying_to_do: string | null
+          updated_at: string
+          user_id: string
+          what_happened: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       crew_assignable: { Args: { _user_id: string }; Returns: boolean }
       crew_assignable_for_role: {
         Args: { _role: string; _user_id: string }
@@ -7923,6 +8133,10 @@ export type Database = {
       }
       enter_creator_simulation: {
         Args: { _company_id: string }
+        Returns: string
+      }
+      find_routed_quarantine_id: {
+        Args: { p_file_id: string }
         Returns: string
       }
       force_retry_submission_queue: {
@@ -8083,6 +8297,29 @@ export type Database = {
       sandbox_cert_bypass: {
         Args: { _company_id: string; _profile_id: string }
         Returns: boolean
+      }
+      tenant_audit_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          action: string
+          actor_email: string | null
+          actor_user_id: string | null
+          company_id: string | null
+          created_at: string
+          id: string
+          ip_address: string | null
+          new_data: Json | null
+          notes: string | null
+          old_data: Json | null
+          record_id: string | null
+          table_name: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "audit_logs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       try_claim_founding_slot: {
         Args: Record<PropertyKey, never>

@@ -345,7 +345,7 @@ export function BillingQueueView({ trips, payerRulesMap, onRefresh }: BillingQue
   const viewTripAuditLog = async (tripId: string) => {
     const [{ data: overrides }, { data: audits }] = await Promise.all([
       supabase.from("billing_overrides" as any).select("*").eq("trip_id", tripId).order("created_at", { ascending: false }),
-      supabase.from("audit_logs" as any).select("*").eq("record_id", tripId).eq("action", "billing_override").order("created_at", { ascending: false }),
+      (supabase as any).rpc("tenant_audit_logs").select("*").eq("record_id", tripId).eq("action", "billing_override").order("created_at", { ascending: false }),
     ]);
 
     const combined = [

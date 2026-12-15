@@ -72,8 +72,8 @@ export default function CreatorCompanyDetail() {
 
   const refreshSubscription = async () => {
     if (!companyId) return;
-    const { data } = await supabase
-      .from("subscription_records").select("*").eq("company_id", companyId).maybeSingle();
+    const { data } = await (supabase as any)
+      .rpc("creator_subscription_records").select("*").eq("company_id", companyId).maybeSingle();
     setSubscription((data as any) ?? null);
   };
 
@@ -143,8 +143,8 @@ export default function CreatorCompanyDetail() {
     } else {
       toast.success("Founding rate granted — locked at $799/mo.");
     }
-    const { data: subR } = await supabase
-      .from("subscription_records").select("*").eq("company_id", companyId).maybeSingle();
+    const { data: subR } = await (supabase as any)
+      .rpc("creator_subscription_records").select("*").eq("company_id", companyId).maybeSingle();
     if (subR) setSubscription(subR as any);
   };
 
@@ -153,8 +153,8 @@ export default function CreatorCompanyDetail() {
     (async () => {
       setLoading(true);
       const [companyR, subR, ticketsR, profilesR, tripsR, claimsR] = await Promise.all([
-        supabase.from("companies").select("*").eq("id", companyId).maybeSingle(),
-        supabase.from("subscription_records").select("*").eq("company_id", companyId).maybeSingle(),
+        (supabase as any).rpc("creator_companies").select("*").eq("id", companyId).maybeSingle(),
+        (supabase as any).rpc("creator_subscription_records").select("*").eq("company_id", companyId).maybeSingle(),
         supabase.from("support_tickets").select("id,ticket_number,subject,severity,status,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(10),
         supabase.from("profiles").select("id,full_name,email,role,created_at").eq("company_id", companyId).order("created_at", { ascending: true }).limit(50),
         supabase.from("trip_records").select("id", { count: "exact", head: true }).eq("company_id", companyId),

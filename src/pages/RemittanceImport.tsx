@@ -376,23 +376,12 @@ export default function RemittanceImport() {
       // audit entry so it's distinguishable from a normal upload and link back
       // to the originating quarantine record. The route audit entry references
       // the same remittance_files.record_id, so the two can be traced end-to-end.
-      let quarantineLink: { quarantine_id: string | null; resolution_notes: string | null } = {
-        quarantine_id: null,
-        resolution_notes: null,
-      };
+      // Only the id of this company's own quarantine item is looked up; the
+      // reviewer's notes on it are creator-only.
+      const quarantineLink: { quarantine_id: string | null } = { quarantine_id: null };
       if (routedFileId) {
-        const { data: qrow } = await supabase
-          .from("remittance_quarantine" as any)
-          .select("id, resolution_notes")
-          .eq("matched_company_id", companyId)
-          .ilike("resolution_notes", `%${routedFileId}%`)
-          .maybeSingle();
-        if (qrow) {
-          quarantineLink = {
-            quarantine_id: (qrow as any).id ?? null,
-            resolution_notes: (qrow as any).resolution_notes ?? null,
-          };
-        }
+        const { data: qid } = await (supabase as any).rpc("find_routed_quarantine_id", { p_file_id: String(routedFileId) });
+        if (qid) quarantineLink.quarantine_id = qid as string;
       }
       await logAuditEvent({
         action: routedFileId ? "remittance_routed_imported" : "export",

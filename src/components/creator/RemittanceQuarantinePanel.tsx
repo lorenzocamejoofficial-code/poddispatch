@@ -68,8 +68,8 @@ export function RemittanceQuarantinePanel() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    let q = supabase
-      .from("remittance_quarantine" as any)
+    let q = (supabase as any)
+      .rpc("creator_remittance_quarantine")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
