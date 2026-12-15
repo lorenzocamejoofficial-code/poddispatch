@@ -1,85 +1,76 @@
-# Money Loop + Half-Built Audit — Phased Plan
+# Creator-side exposure audit: findings and lock-down plan
 
-## Corrections to the audit (verified this pass)
-- transport-vocabulary.ts: its header still says "Stage 0, not wired", but clinical-transport.ts, claim-readiness.ts, CreatePcrDialog and IntakeAxes import it, and DB triggers mirror it. It is live. Action: fix the stale comment only.
-- NPI checksum: src/lib/npi-luhn.ts already exists and the 837P generator uses it. CompanySignup, OnboardingWizard, BillerPcsPanel and oatest-run still use the loose 10-digit regex.
-- CMS data: cms_zip_locality (42,956 rows) and cms_ambulance_fee_schedule (1,308 rows) are already loaded, and underpayment.ts exists. A6 is "wire up", not "ingest".
-- Company deletion: manage-company `delete`/`archive` are already soft-archive only; physical removal goes through the guarded purge_test_company. Item: verify, don't rebuild.
-- payer_billing_rules exists but is empty, so it is a candidate home for biller-supplied rules.
+Rule audited: nothing creator-end is visible to tenants or owners unless they need it for their own claims, compliance or a legal/regulatory purpose.
 
-## External-input gates (nothing below invents these)
-- G1 Biller (Rhonda): document-sufficiency checklist ("complete enough to be affirmed").
-- G2 Biller: CARC/RARC to action mapping.
-- G3 Georgia Medicaid: ambulance crossover payment amount/method.
-- G4 HIH vendor + esMD onboarding: needed only for electronic PA submission (later).
-- G5 Office Ally: eligibility 270/271 credentials/contract.
-- G6 Owner: pricing numbers.
-- G7 Google Maps API key + crew GPS consent policy.
-- G8 Biller/compliance sign-off on the covered origin/destination table (42 CFR 410.40) before it can block anything.
+Nothing has been changed. Both earlier decisions stand as built: the envelope-only submitter lookup stays, and the vendor test-mode flag stays creator-only.
 
-## Phase 0 — Small cleanups (no gates)
-1. NPI Luhn — FINISH. Replace the remaining regex checks with isLuhnValidNpi (signup, onboarding, BillerPcsPanel, Patients, oatest-run copy). Add tests.
-2. transport-vocabulary — FINISH (comment only).
-3. Company archive/purge — FINISH (verify). Add a regression test that archive never deletes; keep the purge FK-coverage test.
+## How this was checked
 
-## Phase 1 — Shared document engine (foundation for A1, A2, A3 appeals)
-- New table `patient_documents` (company-scoped RLS): kind (pcs, medical_record, pa_decision, signature), status, signed_at, signer credential, valid_from/until, storage path (private bucket). It reuses document_attachments where possible; audit before adding a column.
-- New table `document_checklists` + `document_checklist_items` (company-scoped, versioned). These hold the configurable sufficiency rules (G1). Ship them empty with "unconfigured" status. There will be no default medical judgment, only the already-coded objective checks: PCS present, signed, dated within 60 days of the run date.
-- Pure evaluator `src/lib/document-sufficiency.ts`: (patient docs, checklist, run date) gives pass/flag/block reasons. It extends pcs-consistency.ts and pre-trip-readiness.ts and does not duplicate them. The half-built "PCS 60-day vs run_date" check is FOLDED IN here.
+Read from the live database: every table's read rules, every privileged database function and who may call it, storage buckets, live-update tables. Read from code: which server functions check for a creator, and what tenant screens request. Row counts below are from today's data.
 
-## Phase 2 — RSNAT PA data model (esMD-ready)
-- Tables: `prior_auth_requests` (patient, supplier/requestor snapshot, status submitted → pending → affirmed/non_affirmed/expired, UTN, decision dates, window start/end, `submission_channel` enum fax|eservices|esmd, `esmd_transaction_id` and `hih_id` nullable), plus `prior_auth_events` (append-only lifecycle).
-- Trip usage comes from the existing rsnat-trip-count helper (exact-count, company-scoped). Rules stay as they are in memory: cap 40/60 days, exclude cancelled/no-show, and a grace of 3 round trips without a PA (confirm the grace wording with the biller before enforcing).
-- 837P: stamp the affirmed UTN in edi-837p-generator.ts (prior-auth REF segment). This is billing-output-affecting, so it gets a flagged review and tests.
+## Already correct (no action)
 
-## Phase 3 — A1 Pre-dispatch gate (UI)
-- Hook into the assignment/dispatch path in Scheduling.tsx and DispatchBoard via one shared `evaluateDispatchDocuments()` (document-sufficiency + PA state).
-- Behavior: objective failures (expired/missing PCS, past grace with no affirmed UTN, over cap) block with an OVERRIDE gate plus audit. Checklist items flag only until the biller marks them blocking (G1).
-- Acceptance tests: a recurring dialysis patient on round trip 4 with no UTN is flagged; an expired or incomplete PCS is flagged.
+- Creator-only and confirmed: vendor clearinghouse settings, clearinghouse credentials, acknowledgment files, founding counter, playbooks and notes, load-test reports, Office Ally test runs and scenarios, simulation runs and snapshots, CTA submissions, admin actions, recovery attempts, email assets.
+- Creator settings: tenants can read only the maintenance-mode flag; customer-acquisition cost and signup-alert settings are creator-only.
+- Every table has row-level rules; no table is readable while signed out; no database views; all four storage buckets are private.
+- Creator tools (verify NPI/Medicare/OIG, manage company, simulation, load test, CTA, playbook advisor, quarantine routing) all check for a creator on the server.
+- CMS fee schedule and ZIP tables are readable by all tenants; this is public CMS data.
+- Security scans show no open findings (the deep scan last ran Nov 3 and is out of date).
 
-## Phase 4 — A2 PA packet + lifecycle UI
-- Packet generator `src/lib/pa-packet.ts` (PDF, reusing claim-review-pdf.ts patterns) for fax or eServices upload by a person. No portal automation.
-- Patient "Prior Auth" tab: status, UTN entry, trips used/remaining, expiry. A daily re-auth reminder extends generate_rsnat_auth_alerts.
-- Later (G4): an esMD sender behind a `PaSubmissionProvider` seam, mirroring CoverageProvider.
+## Findings
 
-## Phase 5 — A4 Covered origin/destination + modifiers
-- Modifiers already exist (ambulance-modifier.ts, derive_ambulance_modifier_letter, leg-location-types.ts). CONTINUE: add a pure `covered-od.ts` table of covered pairs per 42 CFR 410.40, cited inline, plus a modifier-to-HCPCS consistency check.
-- It flags first; it becomes a claim blocker only after G8 sign-off. It feeds claim-blockers.ts.
+### Lock down (recommended, no judgment call)
 
-## Phase 6 — A3 Denial routing
-- Table `denial_routing_rules` (company-scoped, with an optional platform default set left empty): CARC/RARC pattern, then action corrected_claim|reopening|redetermination|write_off_review, plus a deadline policy. Populated from G2.
-- Extend classify-denial.ts and DenialRecoveryEngine.tsx to use the table; unmapped codes go to "needs biller mapping". Do not replace either.
-- Clocks: separate timely-filing (12 months from DOS, existing timely-filing logic) and appeal clocks (reopening/redetermination from the remit date, configurable). Redetermination reuses the Phase 1/4 packet.
+| # | What is exposed | To whom | Path | Fix |
+|---|---|---|---|---|
+| 1 | Your approving email address, your account id, your internal notes, and the raw NPI/Medicare/OIG check results. Both existing rows carry notes and your email. | Every role in the company, crew included | `company_verifications` read rule | Make it creator-only. No tenant screen uses it. |
+| 2 | Platform health check: status and error text for the database, Stripe, Twilio, Resend and Office Ally; each call uses your keys. | Anyone on the internet, no sign-in | `health` function | Require a creator. Only the creator System Health panel calls it. |
+| 3 | Internal engineering notes about hosting and submission architecture. | Anyone on the internet | `sftp-test-connection` function | Retire it (needs your approval as a deletion) or require a creator. Nothing calls it. |
+| 4 | Not a leak, but against you financially: each call uses up one of the five founding slots. | Anyone, including signed-out | `try_claim_founding_slot` | Server-only. |
+| 5 | Maintenance jobs (daily alerts, task generation, old-location purge) can be triggered on demand. | Anyone, including signed-out | five database functions | Server/scheduler-only, after confirming how the schedule calls them. |
+| 6 | Creator-only notes field on support tickets is returned with the ticket. No screen shows it; no ticket has notes yet. | Owners, and the person who filed the ticket | `support_tickets.creator_notes` | Move notes to a creator-only table. |
+| 7 | Your account id on comped subscriptions, your reason for comping, and who changed a subscription status. | Owners | `subscription_records`, `subscription_status_history` | Owners keep plan, status, amounts and dates through a narrow lookup; creator fields hidden. |
+| 8 | Your email, account id and reason on approval/suspension events (2 rows today). | Owners and managers | `onboarding_events` | Creator-only, unless you want owners to see a history without your identity. |
+| 9 | Which accounts approved, suspended, verified or deleted the company; OIG exclusion details; internal flags (test tenant, sandbox, certification company). | Every role in the company, crew included | `companies` whole-row read | Tenants read only business fields (name, NPI, EIN, address, status, the suspension/rejection reason they are already shown). Needs a careful pass: several screens read this table. |
+| 10 | Another tenant's company id, your reviewer id, your resolution notes. 5 rows today, none cross-company. | Billers, owners, managers of the matched company | `remittance_quarantine` | Narrow lookup: reason, status, dates, file type only. The remittance import screen reads the notes today and must be reworked with it. |
+| 11 | Yes/no answers about other companies or users when given their id (protected record, owner of company, role, sandbox). Ids are not guessable. | Signed-out callers | five helper functions | Remove signed-out access. Low severity. |
+| 12 | Error messages that name internal table names. | Owners, billers | EDI export and submission messages | Reword to plain "contact PodDispatch support". |
 
-## Phase 7 — A5 Crossover / QMB
-- Extend create-secondary-claim.ts and SecondaryClaimPanel: add a QMB/dual flag sourced from confirmed Coverage review. Expected recovery = lesser-of (coinsurance, Medicaid allowed minus Medicare paid), in integer cents, shown as "estimate pending GA rate" until G3.
-- Hard block: no patient statement or self-pay balance for QMB coinsurance (in claim-blockers and patient billing paths). Tests for the exact cents math.
+### Judgment calls for the owner
 
-## Phase 8 — A6 Expected payment
-- WIRE the existing CMS tables into underpayment.ts: ZIP → locality/rural, base + mileage, rural adjustments. Use it for expected-payment and underpayment flags only; never write charge_master.
+| # | What | Why it may be legitimately needed | Options |
+|---|---|---|---|
+| A | Audit log rows show the acting person's email and IP address. When you act inside a tenant, that is your email and IP. Today all 91 such rows are in your own test company. | A HIPAA-covered tenant is entitled to know that the vendor accessed or changed its records. | Keep the event but show "PodDispatch Support" and hide the IP (recommended); or leave as is; or hide creator actions entirely (weakest for the tenant's compliance). |
+| B | Email activity: owners see the provider's message id, the sending address and raw provider error text. | Owners need recipient, subject and delivered/failed for their own staff emails. | Keep those; hide provider id and raw error (recommended). |
+| C | Clearinghouse connection settings: owners see host, username, folders and last error (1 row today). | If each tenant uses its own Office Ally account, this is their own data. If it is your shared gateway account, it is yours. | Tell me which it is; I hide it only in the second case. |
+| D | Announcements carry your account id as author. | None. | Hide the author id (recommended). |
+| E | The Submitter card on EDI Export shows the four envelope values on screen. | Same values as in the file, already approved. | Keep (recommended), or show them only inside the downloaded file. |
 
-## Phase 9 — Fleet maintenance v1 (D)
-- Tables: `fleet_service_schedules` (truck, interval by miles/days, last done), `fleet_service_records`, `fleet_defects` (sourced from failed vehicle_inspections / vehicle_inspection_alerts items, status open → deferred → fixed), and an out-of-service window on trucks (an OOS concept exists in memory; verify the column before adding one).
-- UI: a "Maintenance" tab in TrucksCrews. Due/overdue badges come from the latest odometer in inspections/daily_truck_metrics.
-- OOS feeds truck-suggestion-candidates (exclude) and the optimizer capacity input.
+### Not tenant-versus-creator, noted for completeness
 
-## Phase 10 — Schedule optimization next increment (C)
-- CONTINUE: build a pure "whole-day proposal" `src/lib/board-arranger.ts`: a greedy run-priority ordering over suggestTrucksForRun with OOS-aware capacity. It outputs a proposed assignment diff, read-only, shown as a preview the dispatcher accepts run by run through existing assign paths. No auto-commit.
+- Any member of a company can list the email addresses of everyone in that same company (`list-company-emails`). This is the tenant's own data.
+- Crew can read their company's EIN through the company record; finding 9 would also narrow this.
 
-## Half-built decisions
-- Eligibility 270/271 + discovery — CONTINUE, gated on G5. The Coverage seam already exists; add an OfficeAllyProvider when credentials are available. Keep the live check-eligibility function.
-- SMS direct-send — KILL for now. It's low money impact and PHI/consent heavy, and copy/email covers the need. Remove "Coming Soon" or keep it hidden.
-- PCS 60-day check — FOLD into Phase 1.
-- NPI checksum — FINISH (Phase 0).
-- Live Fleet Map — PARK (keep the code, hide the nav), gated on G7 plus a BAA review for location data.
-- archive/hard-delete — FINISH as verification only (Phase 0); it already works archive-only.
-- transport-vocabulary — FINISH (comment); it's already wired.
+## Not verified
 
-## Phase 11 — Pricing (E)
-- Placeholder only: update plan-pricing.ts config once G6 numbers arrive. No price changes before then.
+- I did not read every server function's response and error text line by line; findings 2 and 3 came from the two functions with no sign-in check that return platform information.
+- The app's downloadable code includes the creator screens' layout and the names of services used. It contains no creator data. Removing it is a larger restructuring and is not proposed here.
+- Nothing was tested by signing in as a tenant; findings are from the access rules and code.
+
+## Proposed build order (after approval)
+
+1. Findings 1, 2, 4, 5, 11: access-rule changes only, no screen changes, lowest risk.
+2. Findings 6, 7, 8, 10 and D: narrow lookups or creator-only side tables, with the affected screens updated in the same step.
+3. Finding 9: inventory every screen that reads the company record, then restrict tenant reads to business fields.
+4. Finding 12 and decisions A, B, C, E as you choose.
+5. Finding 3 only with your approval to delete the function.
+
+Each step: additive changes, existing records untouched, a test per rule (owner gets only the allowed fields; crew and signed-out get nothing), and a live read-back as an owner and a crew member like the one done for the submitter lookup. NEMSIS/CTA untouched.
 
 ## Technical details
-- Dependency order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8, with 9 → 10 running in parallel after Phase 0.
-- Every new table: company_id, RLS company isolation, explicit grants, queries scoped with getActiveCompanyId/NO_COMPANY, and additive migrations.
-- Money in integer cents. No PHI in logs or URLs; packets live in a private bucket.
-- The NEMSIS/CTA path is untouched throughout.
+
+- Narrow lookups follow the `get_vendor_submitter_envelope` pattern: SECURITY DEFINER, role-checked, fixed column list, revoked from PUBLIC/anon.
+- Findings 4, 5: `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`; confirm the pg_cron caller role first. `generate_pa_reauth_notifications`, `purge_test_company` and `write_audit_log` are already restricted this way.
+- Finding 11: `is_protected_record`, `is_user_owner_of_company`, `has_role`, `crew_assignable(_for_role)`, `sandbox_cert_bypass`; keep `authenticated` where policies depend on them.
+- Finding 9: column-level restriction interacts with creator reads (creators are also `authenticated`), so it needs either a tenant-facing lookup or a creator-only side table for `approved_by`, `suspended_by`, `deleted_by`, `verified_by`, `oig_exclusion_details`; no column is dropped.
+- Finding 2: reuse `requireSystemCreator` from `_shared/creator-gate.ts`.
