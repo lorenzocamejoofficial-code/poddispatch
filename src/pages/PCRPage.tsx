@@ -10,8 +10,7 @@ import { MedicSelector } from "@/components/pcr/MedicSelector";
 import { canThirdMemberAttend } from "@/lib/crew-roles";
 import { TimesCard } from "@/components/pcr/TimesCard";
 import { pcrFieldLabel } from "@/lib/pcr-field-label";
-import { buildPcrRequirements } from "@/lib/pcr-requirements";
-import { PcrRequirementsChecklist } from "@/components/pcr/PcrRequirementsChecklist";
+import { NARRATIVE_MIN_CHARS, hasSavedVitals, narrativeSectionComplete, sectionRequiredForSubmit, timesSectionComplete } from "@/lib/pcr-requirements";
 import { getTimeSequenceWarnings } from "@/components/pcr/TimesCard";
 import { PatientInfoCard } from "@/components/pcr/PatientInfoCard";
 import { VitalsCard } from "@/components/pcr/VitalsCard";
@@ -1243,12 +1242,39 @@ export default function PCRPage() {
     }
     return sectionRules.getCardRule(cardType);
   };
+  // Audit-defense: ambulance / stretcher transports require a substantive
+  // narrative (≥150 chars) so "patient stable" one-liners don't trigger
+  // Medicare clinical-review audits. Non-stretcher chair-car / wheelchair
+  // transports are exempt.
+  const NARRATIVE_MIN_CHARS = 150;
+  const narrativeMinimumApplies = (): boolean => {
+    const tType = String(clinicalTransportType(trip, trip.trip_type || trip.pcr_type || "") || "").toLowerCase();
+    return !!trip.stretcher_placement ||
+      tType.includes("ift") ||
+      tType.includes("emergency") ||
+      tType.includes("dialysis") ||
+      tType.includes("discharge") ||
+      tType.includes("psych") ||
+      tType.includes("wound");
+  };
+
+  const narrativeMinChars = narrativeMinimumApplies() ? NARRATIVE_MIN_CHARS : null;
+  const narrativeLength = (trip.narrative || "").trim().length;
+  // What the indicators show as required: the transport rules, plus the items
+  // Submit depends on even where the rules call the section optional.
+  const isShownRequired = (card: PCRCardConfig): boolean =>
+    sectionRequiredForSubmit(card.type, getEffectiveCardRule(card.type).state, { narrativeLength, narrativeMinChars });
+
   // Determine card completion status
   const isCardComplete = (card: PCRCardConfig): boolean => {
     switch (card.type) {
-      case "times": return !!(trip.dispatch_time && trip.at_scene_time && trip.left_scene_time && trip.arrived_dropoff_at && trip.in_service_time);
+      // Odometer readings are entered in Times and are required to submit.
+      case "times": return timesSectionComplete(trip);
       case "patient_info": return !!trip.patient;
-      case "vitals": return (trip.vitals_json || []).length > 0 && !!(trip.vitals_json[0]?.bp_systolic);
+      case "vitals":
+        // Where vitals are optional, the only requirement is the saved set At Destination needs.
+        if (getEffectiveCardRule("vitals").state !== "required") return hasSavedVitals(trip);
+        return (trip.vitals_json || []).length > 0 && !!(trip.vitals_json[0]?.bp_systolic);
       case "condition_on_arrival": return !!(trip.level_of_consciousness && trip.skin_condition);
       case "medical_necessity": return !!trip.medical_necessity_reason;
       case "equipment": {
@@ -1256,7 +1282,7 @@ export default function PCRPage() {
         return Object.values(eq).some((v: any) => !!v);
       }
       case "signatures": return (trip.signatures_json || []).length > 0;
-      case "narrative": return !!trip.narrative;
+      case "narrative": return narrativeSectionComplete(trip.narrative, narrativeMinChars);
       case "billing": return true;
       case "sending_facility": return !!(trip.sending_facility_json?.facility_name);
       case "assessment": case "chief_complaint": return !!(trip.chief_complaint || trip.primary_impression);
@@ -1284,7 +1310,7 @@ export default function PCRPage() {
     if (rule.state === "locked") return "border-muted bg-muted/20 opacity-60";
     const complete = isCardComplete(card);
     if (complete) return "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-900/10";
-    if (rule.state === "required") return "border-destructive/50 bg-destructive/5";
+    if (isShownRequired(card)) return "border-destructive/50 bg-destructive/5";
     // Optional and incomplete → neutral
     return "border-border";
   };
@@ -1294,7 +1320,7 @@ export default function PCRPage() {
     if (rule.state === "locked") return "bg-muted-foreground/20";
     const complete = isCardComplete(card);
     if (complete) return "bg-emerald-500";
-    if (rule.state === "required") return "bg-destructive";
+    if (isShownRequired(card)) return "bg-destructive";
     return "bg-muted-foreground/30";
   };
 
@@ -1306,7 +1332,7 @@ export default function PCRPage() {
     if (isCardComplete(card)) {
       return <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
     }
-    if (rule.state === "required") {
+    if (isShownRequired(card)) {
       return <span className="text-[10px] font-bold uppercase text-destructive">Required</span>;
     }
     return <span className="text-[10px] font-medium uppercase text-muted-foreground">Optional</span>;
@@ -1356,7 +1382,7 @@ export default function PCRPage() {
       case "medical_necessity": return <MedicalNecessityCard trip={trip} updateField={updateField} updateMultipleFields={updateMultipleFields} requiredFields={required} />;
       case "equipment": return <EquipmentCard trip={trip} updateField={updateField} />;
       case "signatures": return <SignaturesCard trip={trip} updateField={updateField} legType={activeLegType} />;
-      case "narrative": return <NarrativeCard trip={trip} truckName={truckName} updateField={updateField} />;
+      case "narrative": return <NarrativeCard trip={trip} truckName={truckName} updateField={updateField} required={isShownRequired({ type: "narrative" } as PCRCardConfig) || getEffectiveCardRule("narrative").state === "required"} minChars={narrativeMinChars} />;
       case "billing": return <BillingCard trip={trip} updateField={updateField} />;
       case "sending_facility": return <SendingFacilityCard trip={trip} updateField={updateField} tripType={tripTypeForReq} requiredFields={required} />;
       case "assessment": case "chief_complaint": return <AssessmentCard trip={trip} updateField={updateField} requiredFields={required} />;
@@ -1384,22 +1410,6 @@ export default function PCRPage() {
 
   // handleEmergencyUpgrade removed — now handled via crew dashboard useEmergencyUpgrade hook
 
-  // Audit-defense: ambulance / stretcher transports require a substantive
-  // narrative (≥150 chars) so "patient stable" one-liners don't trigger
-  // Medicare clinical-review audits. Non-stretcher chair-car / wheelchair
-  // transports are exempt.
-  const NARRATIVE_MIN_CHARS = 150;
-  const narrativeMinimumApplies = (): boolean => {
-    const tType = String(clinicalTransportType(trip, trip.trip_type || trip.pcr_type || "") || "").toLowerCase();
-    return !!trip.stretcher_placement ||
-      tType.includes("ift") ||
-      tType.includes("emergency") ||
-      tType.includes("dialysis") ||
-      tType.includes("discharge") ||
-      tType.includes("psych") ||
-      tType.includes("wound");
-  };
-
   // Only require completion of sections marked "required" by rules
   const getMissingItems = (): string[] => {
     const missing: string[] = [];
@@ -1416,10 +1426,8 @@ export default function PCRPage() {
     if (assignedCrewCount > 0 && !areAllCrewSigned(trip.signatures_json || [], assignedCrewCount)) {
       missing.push("Crew Signatures");
     }
-    const isAmbulanceLevel = narrativeMinimumApplies();
-    const narrativeLen = (trip.narrative || "").trim().length;
-    if (isAmbulanceLevel && narrativeLen > 0 && narrativeLen < NARRATIVE_MIN_CHARS) {
-      missing.push(`Narrative too short (${narrativeLen}/${NARRATIVE_MIN_CHARS} chars. Medicare audit risk)`);
+    if (narrativeMinChars != null && narrativeLength > 0 && narrativeLength < narrativeMinChars) {
+      missing.push(`Narrative too short (${narrativeLength}/${narrativeMinChars} chars. Medicare audit risk)`);
     }
     return missing;
   };
@@ -1632,22 +1640,9 @@ export default function PCRPage() {
 
   // Card overview
   const patient = trip.patient;
-  const requiredCards = cards.filter(c => getEffectiveCardRule(c.type).state === "required");
+  const requiredCards = cards.filter(c => isShownRequired(c));
   const completedRequired = requiredCards.filter(c => isCardComplete(c)).length;
   const totalRequired = requiredCards.length;
-  // Shown before the crew starts, from the same checks Submit uses.
-  const requirementItems = buildPcrRequirements({
-    requiredSections: requiredCards.map((c) => ({ key: c.type, label: c.label, done: isCardComplete(c) })),
-    patientContactRecorded: !isPreContact,
-    hasSavedVitals: (trip.vitals_json || []).some((v: any) => !!v?.timestamp && v?.saved !== false),
-    odometerAtScene: trip.odometer_at_scene,
-    odometerAtDestination: trip.odometer_at_destination,
-    crewSignaturesRequired: !isQaFixMode && assignedCrewCount > 0,
-    crewSigned: areAllCrewSigned(trip.signatures_json || [], assignedCrewCount),
-    // Same condition as Submit: a required narrative, or one already started, must reach the minimum.
-    narrativeMinChars: narrativeMinimumApplies() && (requiredCards.some((c) => c.type === "narrative") || (trip.narrative || "").trim().length > 0) ? NARRATIVE_MIN_CHARS : null,
-    narrativeLength: (trip.narrative || "").trim().length,
-  });
 
   // Phase 2 — Full-page block when handoff is pending and current user is NOT
   // on the original crew (and not the target crew yet either).
@@ -1785,8 +1780,6 @@ export default function PCRPage() {
           <GaPcrFields companyId={trip.company_id} snapshot={trip.ga_nemsis_json ?? {}} disabled={isReadOnly} onChange={snapshot => updateField("ga_nemsis_json", snapshot)} vitals={trip.vitals_json ?? []} medications={gaMedicationEntries(trip.ga_source_medications_json ?? trip.medications_json)} procedures={gaProcedureEntries(trip.ga_source_procedures_json ?? trip.procedures_json)} crewIds={[crewMembers.m1?.id,crewMembers.m2?.id,crewMembers.m3?.id].filter((id): id is string => !!id)} onCheck={() => { void checkGeorgia(); }} checking={gaChecking} focus={gaFocus} />
           {gaCheck && <GaValidationReport result={gaCheck} onGoTo={element => setGaFocus({ element, nonce: Date.now() })} />}
         </>}
-
-        {!isReadOnly && <PcrRequirementsChecklist items={requirementItems} />}
 
         <div className="space-y-3">
           {cards.map((card) => {

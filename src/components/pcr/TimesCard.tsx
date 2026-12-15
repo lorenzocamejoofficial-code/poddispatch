@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { useEffect, useRef } from "react";
 import { PCRTooltip } from "@/components/pcr/PCRTooltip";
+import { PCRFieldDot } from "@/components/pcr/PCRFieldIndicator";
 import { PCR_TOOLTIPS } from "@/lib/pcr-tooltips";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { toast } from "@/hooks/use-toast";
@@ -376,7 +377,7 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
           </div>
           <div className="min-w-0">
             <label className="text-sm font-medium text-muted-foreground mb-1 block flex items-center">
-              Odometer at Scene <PCRTooltip text={PCR_TOOLTIPS.odometer_at_scene} />
+              Odometer at Scene <PCRFieldDot filled={trip.odometer_at_scene != null} /> <PCRTooltip text={PCR_TOOLTIPS.odometer_at_scene} />
             </label>
             <Input
               type="number"
@@ -393,7 +394,7 @@ export function TimesCard({ trip, recordTime, updateField, updateMultipleFields,
           </div>
           <div className="min-w-0">
             <label className="text-sm font-medium text-muted-foreground mb-1 block flex items-center">
-              Odometer at Destination <PCRTooltip text={PCR_TOOLTIPS.odometer_at_destination} />
+              Odometer at Destination <PCRFieldDot filled={trip.odometer_at_destination != null} /> <PCRTooltip text={PCR_TOOLTIPS.odometer_at_destination} />
             </label>
             <Input
               type="number"

@@ -1,63 +1,48 @@
 /**
- * Up-front list of everything a PCR needs before it can be submitted, so the
- * crew sees the gates before they hit one. Pure: the page passes in what it
- * already evaluates for the submit check, so the two can never disagree.
+ * Completion rules behind the PCR's inline section indicators (red until
+ * satisfied, green when done). Pure, and shared with the Submit check so an
+ * indicator can never read green while Submit still blocks on that item.
  */
-export interface PcrRequirement {
-  key: string;
-  label: string;
-  done: boolean;
-  /** Short "how/when" note shown under an item that is not done yet. */
-  hint?: string;
+
+/** Minimum narrative length on ambulance-level transports (audit defense). */
+export const NARRATIVE_MIN_CHARS = 150;
+
+/** At least one complete vitals set is saved (the At Destination gate). */
+export function hasSavedVitals(trip: { vitals_json?: unknown }): boolean {
+  const vitals = trip.vitals_json;
+  return Array.isArray(vitals) && vitals.some((v: any) => !!v?.timestamp && v?.saved !== false);
 }
 
-export interface PcrRequirementInput {
-  /** Sections the transport rules mark as required, in page order. */
-  requiredSections: { key: string; label: string; done: boolean }[];
-  /** Patient Contact has been tapped (clinical sections unlock after it). */
-  patientContactRecorded: boolean;
-  /** At least one complete vitals set is saved (gate for At Destination). */
-  hasSavedVitals: boolean;
-  odometerAtScene: number | null | undefined;
-  odometerAtDestination: number | null | undefined;
-  /** Crew signatures are required for this PCR (crew assigned, not QA fix). */
-  crewSignaturesRequired: boolean;
-  crewSigned: boolean;
-  /** Minimum narrative length for this transport, or null when none applies. */
-  narrativeMinChars: number | null;
-  narrativeLength: number;
+/**
+ * Times is complete only with the five required times AND both odometer
+ * readings, which are entered in that section. 0 is a valid reading
+ * (trip counter reset); only a blank is missing.
+ */
+export function timesSectionComplete(trip: any): boolean {
+  return !!(trip.dispatch_time && trip.at_scene_time && trip.left_scene_time && trip.arrived_dropoff_at && trip.in_service_time) &&
+    trip.odometer_at_scene != null && trip.odometer_at_destination != null;
 }
 
-/** Sections that stay open before Patient Contact is recorded. */
-const ALWAYS_OPEN = new Set(["times", "patient_info", "billing", "signatures"]);
+/** A narrative counts once written and, where a minimum applies, long enough. */
+export function narrativeSectionComplete(narrative: string | null | undefined, minChars: number | null): boolean {
+  const len = (narrative || "").trim().length;
+  return len > 0 && (minChars == null || len >= minChars);
+}
 
-export function buildPcrRequirements(input: PcrRequirementInput): PcrRequirement[] {
-  const items: PcrRequirement[] = input.requiredSections.map((s) => {
-    let hint: string | undefined;
-    if (s.key === "times") hint = "Tap each time in order, from Dispatched to In Service.";
-    else if (s.key === "vitals") {
-      hint = input.patientContactRecorded
-        ? "Save one full set before you tap At Destination."
-        : "Opens after Patient Contact. Save one full set before you tap At Destination.";
-    } else if (!input.patientContactRecorded && !ALWAYS_OPEN.has(s.key)) hint = "Opens after you tap Patient Contact.";
-    return { key: s.key, label: s.label, done: s.done, hint };
-  });
-
-  // 0 is a valid reading (trip counter reset); only a blank is missing.
-  items.push({ key: "odometer_at_scene", label: "Odometer at Scene", done: input.odometerAtScene != null, hint: "Enter it in Times." });
-  items.push({ key: "odometer_at_destination", label: "Odometer at Destination", done: input.odometerAtDestination != null, hint: "Enter it in Times." });
-
-  if (input.crewSignaturesRequired) {
-    items.push({ key: "crew_signatures", label: "Crew Signatures", done: input.crewSigned, hint: "Every crew member on this run signs at the bottom of this page." });
-  }
-
-  if (input.narrativeMinChars != null) {
-    items.push({
-      key: "narrative_length",
-      label: `Narrative of at least ${input.narrativeMinChars} characters`,
-      done: input.narrativeLength >= input.narrativeMinChars,
-      hint: input.narrativeLength > 0 ? `${input.narrativeLength} of ${input.narrativeMinChars} so far.` : undefined,
-    });
-  }
-  return items;
+/**
+ * Sections that read "required" on screen even where the transport rules call
+ * them optional, because Submit depends on them anyway:
+ *  - vitals: At Destination cannot be recorded without a saved set;
+ *  - narrative: once started on a transport with a minimum, it must reach it.
+ */
+export function sectionRequiredForSubmit(
+  cardType: string,
+  ruleState: "required" | "optional" | "locked",
+  ctx: { narrativeLength: number; narrativeMinChars: number | null },
+): boolean {
+  if (ruleState === "locked") return false;
+  if (ruleState === "required") return true;
+  if (cardType === "vitals") return true;
+  if (cardType === "narrative") return ctx.narrativeMinChars != null && ctx.narrativeLength > 0;
+  return false;
 }

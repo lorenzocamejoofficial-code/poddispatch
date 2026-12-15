@@ -9,3 +9,4 @@
 - PCR writes count as saved only when the update returns the stored row (`usePCRData.persist`); failed loads/lookups surface `loadError`/`getActiveCompanyIdOrThrow`, never "not assigned" — why: a failed company lookup was cached as "no company", so writes matched zero rows and looked saved.
 - List loaders refreshed from several triggers (scheduling store, Trucks & Crews, Billing board) use a latest-started-wins sequence guard — why: an older read finishing last put pre-save values back on screen.
 - Crew-facing unit names go through `unitLabel` — why: trucks named "Unit 7" rendered as "Unit Unit 7".
+- PCR required items are shown only as inline section/field indicators; completion comes from `pcr-requirements.ts`, which the Submit check shares — why: an indicator must never read green while Submit still blocks, and no separate checklist UI is wanted.

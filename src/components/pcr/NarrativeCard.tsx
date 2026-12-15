@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { generateNarrative } from "@/lib/pcr-narrative";
 import { ICD10_DESCRIPTIONS } from "@/lib/icd10-codes";
+import { cn } from "@/lib/utils";
 import { PCRFieldDot } from "@/components/pcr/PCRFieldIndicator";
 import {
   AlertDialog,
@@ -24,15 +25,19 @@ interface Props {
   truckName: string;
   updateField: (f: string, v: any) => Promise<void>;
   required?: boolean;
+  /** Minimum length Submit enforces for this transport, or null when none. */
+  minChars?: number | null;
 }
 
-export function NarrativeCard({ trip, truckName, updateField, required = true }: Props) {
+export function NarrativeCard({ trip, truckName, updateField, required = true, minChars = null }: Props) {
   const patient = trip.patient;
   const age = patient?.dob
     ? Math.floor((Date.now() - new Date(patient.dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
     : null;
 
   const narrativeFilled = !!trip.narrative && trip.narrative.trim().length > 0;
+  const narrativeLen = (trip.narrative || "").trim().length;
+  const meetsMinimum = narrativeFilled && (minChars == null || narrativeLen >= minChars);
 
   // Track the last "baseline" — either the most recently generated text
   // or the last text the biller explicitly marked as saved. Anything
@@ -127,7 +132,12 @@ export function NarrativeCard({ trip, truckName, updateField, required = true }:
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground flex items-center">
           Auto-generated from your PCR entries. You can edit below.
-          {required && <PCRFieldDot filled={narrativeFilled} className="ml-2" />}
+          {required && <PCRFieldDot filled={meetsMinimum} className="ml-2" />}
+          {minChars != null && (required || narrativeFilled) && (
+            <span className={cn("ml-2 text-[10px] font-bold", meetsMinimum ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>
+              {narrativeLen}/{minChars} characters
+            </span>
+          )}
           {manuallySaved && !isDirty && (
             <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-3 w-3" /> Manually edited

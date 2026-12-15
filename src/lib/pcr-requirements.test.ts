@@ -1,54 +1,44 @@
 import { describe, it, expect } from "vitest";
-import { buildPcrRequirements, type PcrRequirementInput } from "./pcr-requirements";
+import { NARRATIVE_MIN_CHARS, hasSavedVitals, narrativeSectionComplete, sectionRequiredForSubmit, timesSectionComplete } from "./pcr-requirements";
 
-const base: PcrRequirementInput = {
-  requiredSections: [
-    { key: "times", label: "Times", done: false },
-    { key: "vitals", label: "Vitals", done: false },
-    { key: "narrative", label: "Narrative", done: false },
-  ],
-  patientContactRecorded: false,
-  hasSavedVitals: false,
-  odometerAtScene: null,
-  odometerAtDestination: null,
-  crewSignaturesRequired: true,
-  crewSigned: false,
-  narrativeMinChars: 150,
-  narrativeLength: 0,
-};
+const times = { dispatch_time: "t", at_scene_time: "t", left_scene_time: "t", arrived_dropoff_at: "t", in_service_time: "t" };
 
-describe("buildPcrRequirements", () => {
-  it("lists every gate up front on a brand-new PCR", () => {
-    const keys = buildPcrRequirements(base).map((i) => i.key);
-    expect(keys).toEqual(["times", "vitals", "narrative", "odometer_at_scene", "odometer_at_destination", "crew_signatures", "narrative_length"]);
-    expect(buildPcrRequirements(base).every((i) => !i.done)).toBe(true);
+describe("PCR section indicators", () => {
+  it("keeps Times incomplete until both odometer readings are entered", () => {
+    expect(timesSectionComplete({ ...times, odometer_at_scene: null, odometer_at_destination: null })).toBe(false);
+    expect(timesSectionComplete({ ...times, odometer_at_scene: 10, odometer_at_destination: null })).toBe(false);
+    expect(timesSectionComplete({ ...times, odometer_at_scene: 10, odometer_at_destination: 22.4 })).toBe(true);
   });
 
-  it("tells the crew vitals are needed before At Destination", () => {
-    const vitals = buildPcrRequirements(base).find((i) => i.key === "vitals")!;
-    expect(vitals.hint).toContain("before you tap At Destination");
+  it("accepts 0 as a valid odometer reading", () => {
+    expect(timesSectionComplete({ ...times, odometer_at_scene: 0, odometer_at_destination: 12.4 })).toBe(true);
   });
 
-  it("says clinical sections open after Patient Contact, until it is tapped", () => {
-    expect(buildPcrRequirements(base).find((i) => i.key === "narrative")!.hint).toContain("Patient Contact");
-    const after = buildPcrRequirements({ ...base, patientContactRecorded: true });
-    expect(after.find((i) => i.key === "narrative")!.hint).toBeUndefined();
+  it("keeps Times incomplete while a required time is missing", () => {
+    expect(timesSectionComplete({ ...times, in_service_time: null, odometer_at_scene: 0, odometer_at_destination: 1 })).toBe(false);
   });
 
-  it("treats an odometer reading of 0 as entered", () => {
-    const items = buildPcrRequirements({ ...base, odometerAtScene: 0, odometerAtDestination: 12.4 });
-    expect(items.find((i) => i.key === "odometer_at_scene")!.done).toBe(true);
-    expect(items.find((i) => i.key === "odometer_at_destination")!.done).toBe(true);
+  it("requires the narrative minimum where one applies", () => {
+    expect(NARRATIVE_MIN_CHARS).toBe(150);
+    expect(narrativeSectionComplete("x".repeat(149), 150)).toBe(false);
+    expect(narrativeSectionComplete("x".repeat(150), 150)).toBe(true);
+    expect(narrativeSectionComplete("short", null)).toBe(true);
+    expect(narrativeSectionComplete("   ", null)).toBe(false);
   });
 
-  it("omits signatures and narrative length when they do not apply", () => {
-    const keys = buildPcrRequirements({ ...base, crewSignaturesRequired: false, narrativeMinChars: null }).map((i) => i.key);
-    expect(keys).not.toContain("crew_signatures");
-    expect(keys).not.toContain("narrative_length");
+  it("shows optional vitals as required, because At Destination needs a saved set", () => {
+    const ctx = { narrativeLength: 0, narrativeMinChars: null };
+    expect(sectionRequiredForSubmit("vitals", "optional", ctx)).toBe(true);
+    expect(sectionRequiredForSubmit("equipment", "optional", ctx)).toBe(false);
+    expect(sectionRequiredForSubmit("vitals", "locked", ctx)).toBe(false);
+    expect(hasSavedVitals({ vitals_json: [{ timestamp: "t" }] })).toBe(true);
+    expect(hasSavedVitals({ vitals_json: [{ timestamp: "t", saved: false }] })).toBe(false);
+    expect(hasSavedVitals({ vitals_json: [] })).toBe(false);
   });
 
-  it("marks the narrative length done only at the minimum", () => {
-    expect(buildPcrRequirements({ ...base, narrativeLength: 149 }).find((i) => i.key === "narrative_length")!.done).toBe(false);
-    expect(buildPcrRequirements({ ...base, narrativeLength: 150 }).find((i) => i.key === "narrative_length")!.done).toBe(true);
+  it("shows an optional narrative as required only once started under a minimum", () => {
+    expect(sectionRequiredForSubmit("narrative", "optional", { narrativeLength: 0, narrativeMinChars: 150 })).toBe(false);
+    expect(sectionRequiredForSubmit("narrative", "optional", { narrativeLength: 20, narrativeMinChars: 150 })).toBe(true);
+    expect(sectionRequiredForSubmit("narrative", "optional", { narrativeLength: 20, narrativeMinChars: null })).toBe(false);
   });
 });
