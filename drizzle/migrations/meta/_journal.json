@@ -281,6 +281,13 @@
       "when": 1797375712296,
       "tag": "0039_tenant_audit_logs_allow_creator_in_company",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797386275503,
+      "tag": "0040_claim_trigger_facility_address_and_payer_name",
+      "breakpoints": true
     }
   ]
 }

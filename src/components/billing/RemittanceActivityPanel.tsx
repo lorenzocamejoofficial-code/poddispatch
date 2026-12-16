@@ -34,8 +34,8 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
   const { isSystemCreator } = useAuth();
   const [files, setFiles] = useState<RemittanceFile[]>([]);
   const [snapshot, setSnapshot] = useState<ClearinghouseSnapshot | null>(null);
-  // test_mode is now a global vendor setting (vendor_clearinghouse_settings),
-  // not per-tenant. Fetch it separately so the badge still reflects reality.
+  // Vendor test_mode is a creator-only diagnostic flag. It never decides
+  // live vs test files (company type does, see submission-mode.ts).
   const [vendorTestMode, setVendorTestMode] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -87,7 +87,7 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
           <Inbox className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Remittance Activity</h3>
           {vendorTestMode && (
-            <Badge variant="outline" className="text-[10px] uppercase">Test Mode</Badge>
+            <Badge variant="outline" className="text-[10px] uppercase" title="Creator-only diagnostic flag on the vendor record. It does not change live vs test files; company type decides that.">Vendor diagnostic flag</Badge>
           )}
           {snapshot.auto_receive_enabled ? (
             <Badge variant="secondary" className="text-[10px]">Auto-receive on</Badge>

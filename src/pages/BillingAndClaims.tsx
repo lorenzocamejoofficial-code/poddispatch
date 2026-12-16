@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DollarSign, AlertTriangle, CheckCircle, XCircle, RefreshCw, Settings2, ClipboardList, ShieldAlert, Download, Info, X, FileText, TrendingUp, Send, Loader2, Wrench, BookOpen, FlaskConical, RotateCcw } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PayerDirectoryTab } from "@/components/billing/PayerDirectoryTab";
+import { PayerSetupNotice } from "@/components/billing/PayerSetupNotice";
 import { MissingMoneyDetail } from "@/components/billing/MissingMoneyPanel";
 import { DenialRecoveryEngine } from "@/components/billing/DenialRecoveryEngine";
 import { ClaimTimelineDrawer } from "@/components/billing/ClaimTimelineDrawer";
@@ -714,7 +715,7 @@ export default function BillingAndClaims() {
       total_charge: base + miles + extras + wait, hcpcs_codes: codes,
       icd10_codes: t.icd10_codes ?? [], diagnosis_codes: [],
       origin_type: t.origin_type, destination_type: t.destination_type,
-      origin_zip: extractZip(t.pickup_location),
+      origin_zip: extractZip(t.pickup_location) ?? existingClaim?.origin_zip ?? null,
       patient_name: t.patient ? `${t.patient.first_name ?? ""} ${t.patient.last_name ?? ""}`.trim() : leg?.oneoff_name,
       patient_dob: existingClaim?.patient_dob ?? t.patient?.dob ?? leg?.oneoff_dob,
       patient_sex: t.patient?.sex ?? leg?.oneoff_sex,
@@ -784,8 +785,10 @@ export default function BillingAndClaims() {
         icd10_codes: (Array.isArray(t.icd10_codes) && t.icd10_codes.length > 0)
           ? t.icd10_codes
           : [],
-        origin_zip: extractZip(t.pickup_location),
-        destination_zip: extractZip(t.destination_location),
+        // Keep the ZIP the claim already holds (e.g. taken from the facility
+        // record) when the trip text is only a facility name.
+        origin_zip: extractZip(t.pickup_location) ?? existingClaim?.origin_zip ?? null,
+        destination_zip: extractZip(t.destination_location) ?? existingClaim?.destination_zip ?? null,
         patient_sex: t.patient?.sex ?? (isOneoff ? leg?.oneoff_sex : null) ?? null,
         // Affirmed Prior Auth tab UTN covering the DOS wins; chart UTN is the fallback.
         auth_number: selectClaimUtn(t.affirmed_auths, t.run_date, t.patient?.prior_auth_utn),
@@ -1612,6 +1615,9 @@ export default function BillingAndClaims() {
   return (
     <AdminLayout>
       <Tabs defaultValue={activeTab} value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        {activeTab !== "payer-directory" && (
+          <PayerSetupNotice onOpenDirectory={() => setActiveTab("payer-directory")} />
+        )}
         {/* Page purpose — same circled-i affordance used elsewhere in the app */}
         <div className="flex items-center gap-1">
           <h1 className="text-lg font-semibold tracking-tight">Money &amp; Claims</h1>

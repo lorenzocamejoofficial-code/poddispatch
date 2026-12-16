@@ -40,6 +40,9 @@ import { pcsDocumentDatesFor } from "@/lib/pcs-document";
 import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { useAuth } from "@/hooks/useAuth";
 import { resolvePayerForClaim } from "@/lib/payer-directory-lookup";
+import { PayerSetupNotice } from "@/components/billing/PayerSetupNotice";
+import { isTestCompanyRow } from "@/lib/submission-mode";
+import { applyTransportAddresses, loadTransportAddressContext } from "@/lib/claim-transport-address";
 
 // Resolve payer_directory rows for a batch of claims before EDI generation.
 // Pass 2 contract: NM109 must be a real OA payer ID — never a payer-name
@@ -269,9 +272,16 @@ export default function EDIExport() {
 
     const { data: company } = await supabase
       .from("companies")
-      .select("name, npi_number, ein_number, state_of_operation, address_street, address_city, address_state, address_zip")
+      .select("name, npi_number, ein_number, state_of_operation, address_street, address_city, address_state, address_zip, is_sandbox, creator_test_tenant")
       .eq("id", activeCompanyId)
       .maybeSingle();
+
+    // Live vs test is decided ONLY by company type — the same rule the submit
+    // path uses (queue-claims-for-submission.ts). Sandbox / test-tenant
+    // companies always produce the OATEST file name + ISA15=T; real companies
+    // always produce ISA15=P. The vendor test_mode value never changes this.
+    const isTestCompany = isTestCompanyRow(company as any);
+    setTestMode(isTestCompany);
 
     if (company) {
       setProviderInfo((prev) => ({
@@ -301,10 +311,8 @@ export default function EDIExport() {
     const vendor = vendorResult.status === "ok" ? vendorResult.envelope : null;
     if (vendor) {
       const row = vendor as any;
-      // OATEST / test-mode envelope is a creator-only diagnostic. Real
-      // tenants always submit live to Office Ally, regardless of what the
-      // vendor row says.
-      setTestMode(row.test_mode === true && isSystemCreator);
+      // The vendor row's test_mode is a creator-only diagnostic flag; it does
+      // not decide the envelope (company type does, above).
       setSubmitterInfo({
         submitter_id: row.submitter_id || "",
         submitter_name: row.submitter_name || "",
@@ -312,10 +320,10 @@ export default function EDIExport() {
         contact_phone: row.contact_phone || "",
         receiver_id: row.receiver_id || "330897513",
         receiver_name: row.receiver_name || "OFFICE ALLY",
-        usage_indicator: row.test_mode === true && isSystemCreator ? "T" : "P",
+        usage_indicator: isTestCompany ? "T" : "P",
       });
     }
-  }, [activeCompanyId, isSystemCreator]);
+  }, [activeCompanyId]);
 
   useEffect(() => {
     fetchClaims();
@@ -468,24 +476,25 @@ export default function EDIExport() {
         await resolvePayersForClaims(activeCompanyId || "", selectedClaims as any);
       const eligibleClaims = selectedClaims.filter((c) => resolvedPayers.has((c as any).id));
       if (payerFailures.length > 0) {
-        const byReason: Record<string, number> = {};
-        for (const f of payerFailures) byReason[f.reason] = (byReason[f.reason] || 0) + 1;
-        const summary = Object.entries(byReason).map(([r, n]) => `${n} ${r}`).join(", ");
         const detailLines = payerFailures
           .slice(0, 10)
-          .map((f) => `• ${f.patient_name}, payer_resolution: ${f.reason}${f.detail ? ` — ${f.detail}` : ""}`)
+          .map((f) => `• ${f.patient_name}: ${f.detail || "Payer is not set up in your payer directory."}`)
           .join("\n");
         toast.error(
-          `${payerFailures.length} of ${selectedClaims.length} claim(s) excluded from export (${summary}):\n${detailLines}`,
+          `${payerFailures.length} of ${selectedClaims.length} claim(s) held back from export. Open Billing & Claims → Payer Directory to fix:\n${detailLines}`,
           { duration: 12000 },
         );
       }
       if (eligibleClaims.length === 0) {
-        toast.error("No claims remain after payer resolution. Configure payer_directory entries before exporting.");
+        toast.error("Nothing to export: set up the payer in Billing & Claims → Payer Directory first.");
         setGenerating(false);
         return;
       }
-      const ediClaims: ClaimForEDI[] = eligibleClaims.map((c) => {
+      const addressCtx = await loadTransportAddressContext(
+        activeCompanyId || "",
+        eligibleClaims.map((c) => (c as any).trip_id),
+      );
+      const ediClaims: ClaimForEDI[] = eligibleClaims.map((c) => applyTransportAddresses(((): ClaimForEDI => {
         const trip = localTripsMap[(c as any).trip_id] || {};
         const pat = localPatsMap[(c as any).patient_id] || {};
         // Parse the patient pickup address into street/city/state/zip — never
@@ -611,7 +620,7 @@ export default function EDIExport() {
             ? { pcs_physician_name: (c as any).patient_pcs_physician_name as string }
             : {}),
         };
-      });
+      })(), { id: (c as any).trip_id, ...(localTripsMap[(c as any).trip_id] || {}) }, addressCtx));
 
       // Validate (pass billing state for state-specific timely filing rules)
       const blocked: { idx: number; ec: ClaimForEDI; issues: ReadinessIssue[] }[] = [];
@@ -629,6 +638,7 @@ export default function EDIExport() {
           },
           pcsDocument: { uploadDates: ci.pcs_document_dates ?? null },
           billingState: providerInfo.state,
+          checkTransportAddresses: true,
           patient: {
             prior_auth_utn: ci.patient_prior_auth_utn ?? null,
             prior_auth_period_start: ci.patient_prior_auth_period_start ?? null,
@@ -767,7 +777,7 @@ export default function EDIExport() {
 
   const handleSubmitSingleTest = async () => {
     if (!testMode) {
-      toast.error("Turn on Test Mode first (Settings → Clearinghouse → Step 4) before submitting a single test claim.");
+      toast.error("Single test files are only available for sandbox / test companies.");
       return;
     }
     if (selectedClaims.length !== 1) {
@@ -879,24 +889,25 @@ export default function EDIExport() {
         await resolvePayersForClaims(activeCompanyId || "", selectedClaims as any);
       const eligibleClaims = selectedClaims.filter((c) => resolvedPayers.has((c as any).id));
       if (payerFailures.length > 0) {
-        const byReason: Record<string, number> = {};
-        for (const f of payerFailures) byReason[f.reason] = (byReason[f.reason] || 0) + 1;
-        const summary = Object.entries(byReason).map(([r, n]) => `${n} ${r}`).join(", ");
         const detailLines = payerFailures
           .slice(0, 10)
-          .map((f) => `• ${f.patient_name}, payer_resolution: ${f.reason}${f.detail ? ` — ${f.detail}` : ""}`)
+          .map((f) => `• ${f.patient_name}: ${f.detail || "Payer is not set up in your payer directory."}`)
           .join("\n");
         toast.error(
-          `${payerFailures.length} of ${selectedClaims.length} claim(s) excluded from submission (${summary}):\n${detailLines}`,
+          `${payerFailures.length} of ${selectedClaims.length} claim(s) held back from submission. Open Billing & Claims → Payer Directory to fix:\n${detailLines}`,
           { duration: 12000 },
         );
       }
       if (eligibleClaims.length === 0) {
-        toast.error("No claims remain after payer resolution. Configure payer_directory entries before submitting.");
+        toast.error("Nothing to submit: set up the payer in Billing & Claims → Payer Directory first.");
         setSubmitting(false);
         return;
       }
-      const ediClaims: ClaimForEDI[] = eligibleClaims.map((c) => {
+      const addressCtx = await loadTransportAddressContext(
+        activeCompanyId || "",
+        eligibleClaims.map((c) => (c as any).trip_id),
+      );
+      const ediClaims: ClaimForEDI[] = eligibleClaims.map((c) => applyTransportAddresses(((): ClaimForEDI => {
         const trip = localTripsMap[(c as any).trip_id] || {};
         const pat = localPatsMap[(c as any).patient_id] || {};
         const leg = trip.leg as any;
@@ -983,7 +994,7 @@ export default function EDIExport() {
             ? { pcs_physician_name: (c as any).patient_pcs_physician_name as string }
             : {}),
         };
-      });
+      })(), { id: (c as any).trip_id, ...(localTripsMap[(c as any).trip_id] || {}) }, addressCtx));
 
       // Validate
       const blocked: { idx: number; ec: ClaimForEDI; issues: ReadinessIssue[] }[] = [];
@@ -1001,6 +1012,7 @@ export default function EDIExport() {
           },
           pcsDocument: { uploadDates: ci.pcs_document_dates ?? null },
           billingState: providerInfo.state,
+          checkTransportAddresses: true,
           patient: {
             prior_auth_utn: ci.patient_prior_auth_utn ?? null,
             prior_auth_period_start: ci.patient_prior_auth_period_start ?? null,
@@ -1099,13 +1111,15 @@ export default function EDIExport() {
           </Badge>
         </div>
 
-        {testMode && isSystemCreator && (
+        <PayerSetupNotice />
+
+        {testMode && (
           <Alert className="border-amber-400/50 bg-amber-50/60 dark:bg-amber-950/20">
             <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <AlertDescription className="text-sm">
-              <strong>Sandbox / Test Mode is ON.</strong> Generated 837P files will use the OATEST envelope
-              (ISA15=T) and exported claims will be tagged as test submissions — creator-only diagnostic
-              path. Real tenants never see this and always submit live.
+              <strong>This is a sandbox / test company.</strong> Every 837P file it generates uses the OATEST
+              file name and the test envelope (ISA15=T), and its claims are tagged as test submissions.
+              Office Ally checks the format only; nothing reaches a payer.
             </AlertDescription>
           </Alert>
         )}
@@ -1482,7 +1496,7 @@ export default function EDIExport() {
                     className="gap-2 ml-2"
                     title={
                       !testMode
-                        ? "Flip vendor test_mode on in Creator Console first"
+                        ? "Only available for sandbox / test companies"
                         : selectedClaims.length !== 1
                           ? "Select exactly one claim"
                           : "Generate a single OATEST claim file (creator diagnostic)"
@@ -1530,9 +1544,9 @@ export default function EDIExport() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 Readable Claim Summary
-                {isSystemCreator ? (
+                {isSystemCreator || testMode ? (
                   <Badge variant={testMode ? "outline" : "default"} className={testMode ? "border-amber-400 text-amber-700" : ""}>
-                    {testMode ? "🧪 TEST MODE (OATEST)" : "🟢 LIVE MODE (Production)"}
+                    {testMode ? "🧪 TEST COMPANY (OATEST)" : "🟢 LIVE MODE (Production)"}
                   </Badge>
                 ) : (
                   <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-600">
@@ -1597,7 +1611,7 @@ export default function EDIExport() {
                 </table>
               </div>
 
-              {testMode && isSystemCreator && (
+              {testMode && (
                 <Alert className="border-amber-400/50 bg-amber-50/60 dark:bg-amber-950/20">
                   <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <AlertDescription className="text-xs">

@@ -16,6 +16,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import { describePayerBlock } from "./payer-directory-rules";
 
 export type PayerDirectoryRow = {
   id: string;
@@ -48,6 +49,8 @@ export type PayerResolution =
         | "missing_claim_filing_indicator"
         | "ambiguous_payer_type"
         | "missing_inputs";
+      /** Human-readable, actionable text (see describePayerBlock). Safe to
+       *  show to tenants: no company ids, table names or patient data. */
       detail?: string;
     };
 
@@ -69,13 +72,13 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
   const oaId = (input.oa_payer_id ?? "").trim();
 
   if (!company_id) {
-    return { ok: false, reason: "missing_inputs", detail: "company_id is required" };
+    return { ok: false, reason: "missing_inputs", detail: "Company context is missing. Reload the page and try again." };
   }
   if (!payerName && !payerType && !oaId) {
     return {
       ok: false,
       reason: "missing_inputs",
-      detail: "at least one of payer_name, payer_type, or oa_payer_id is required",
+      detail: describePayerBlock("missing_inputs"),
     };
   }
 
@@ -93,7 +96,7 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
         return {
           ok: false,
           reason: "missing_claim_filing_indicator",
-          detail: `Directory row "${data.payer_name}" missing X12 SBR09 code (claim_filing_indicator)`,
+          detail: describePayerBlock("missing_claim_filing_indicator", { payerName, payerType, directoryName: data.payer_name }),
         };
       }
       return {
@@ -122,14 +125,14 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
         return {
           ok: false,
           reason: "directory_row_missing_oa_payer_id",
-          detail: `Directory row "${data.payer_name}" has no oa_payer_id configured`,
+          detail: describePayerBlock("directory_row_missing_oa_payer_id", { payerName, payerType, directoryName: data.payer_name }),
         };
       }
       if (!data.claim_filing_indicator) {
         return {
           ok: false,
           reason: "missing_claim_filing_indicator",
-          detail: `Directory row "${data.payer_name}" missing X12 SBR09 code (claim_filing_indicator)`,
+          detail: describePayerBlock("missing_claim_filing_indicator", { payerName, payerType, directoryName: data.payer_name }),
         };
       }
       return {
@@ -159,14 +162,14 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
         return {
           ok: false,
           reason: "directory_row_missing_oa_payer_id",
-          detail: `Directory row "${row.payer_name}" has no oa_payer_id configured`,
+          detail: describePayerBlock("directory_row_missing_oa_payer_id", { payerName, payerType, directoryName: row.payer_name }),
         };
       }
       if (!row.claim_filing_indicator) {
         return {
           ok: false,
           reason: "missing_claim_filing_indicator",
-          detail: `Directory row "${row.payer_name}" missing X12 SBR09 code (claim_filing_indicator)`,
+          detail: describePayerBlock("missing_claim_filing_indicator", { payerName, payerType, directoryName: row.payer_name }),
         };
       }
       return {
@@ -183,7 +186,7 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
       return {
         ok: false,
         reason: "ambiguous_payer_type",
-        detail: `Multiple directory rows match payer_type="${payerType}", cannot disambiguate without payer_name`,
+        detail: describePayerBlock("ambiguous_payer_type", { payerName, payerType }),
       };
     }
   }
@@ -191,6 +194,6 @@ export async function resolvePayerForClaim(input: ResolveInput): Promise<PayerRe
   return {
     ok: false,
     reason: "no_directory_match",
-    detail: `No payer_directory row found for company=${company_id} name="${payerName}" type="${payerType}" oa_id="${oaId}"`,
+    detail: describePayerBlock("no_directory_match", { payerName, payerType }),
   };
 }

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { ExternalLink, Phone, Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { CLAIM_FILING_INDICATORS, isValidFilingIndicator, payerMissingFields } from "@/lib/payer-directory-rules";
 
 interface PayerEntry {
   id: string;
@@ -22,6 +23,8 @@ interface PayerEntry {
   portal_url: string | null;
   timely_filing_days: number | null;
   notes: string | null;
+  oa_payer_id: string | null;
+  claim_filing_indicator: string | null;
 }
 
 interface EnrollmentRow {
@@ -41,6 +44,8 @@ const PAYER_TYPES = ["medicare", "medicaid", "facility", "commercial", "other"];
 const emptyForm = {
   payer_name: "",
   payer_type: "other",
+  oa_payer_id: "",
+  claim_filing_indicator: "",
   phone_number: "",
   fax_number: "",
   claims_address: "",
@@ -118,6 +123,8 @@ export function PayerDirectoryTab() {
     setForm({
       payer_name: p.payer_name,
       payer_type: p.payer_type ?? "other",
+      oa_payer_id: p.oa_payer_id ?? "",
+      claim_filing_indicator: isValidFilingIndicator(p.claim_filing_indicator) ? (p.claim_filing_indicator as string) : "",
       phone_number: p.phone_number ?? "",
       fax_number: p.fax_number ?? "",
       claims_address: p.claims_address ?? "",
@@ -156,6 +163,9 @@ export function PayerDirectoryTab() {
       company_id: activeCompanyId,
       payer_name: form.payer_name.trim(),
       payer_type: form.payer_type,
+      // Entered by the biller from the Office Ally payer list — never guessed.
+      oa_payer_id: form.oa_payer_id.trim() || null,
+      claim_filing_indicator: isValidFilingIndicator(form.claim_filing_indicator) ? form.claim_filing_indicator : null,
       phone_number: form.phone_number.trim() || null,
       fax_number: form.fax_number.trim() || null,
       claims_address: form.claims_address.trim() || null,
@@ -227,6 +237,7 @@ export function PayerDirectoryTab() {
             <tr className="border-b bg-muted/50">
               <th className="text-left p-3 font-medium">Payer Name</th>
               <th className="text-left p-3 font-medium">Type</th>
+              <th className="text-left p-3 font-medium">Billing setup</th>
               <th className="text-left p-3 font-medium">Enrollment</th>
               <th className="text-left p-3 font-medium">Phone</th>
               <th className="text-left p-3 font-medium">Portal</th>
@@ -236,13 +247,24 @@ export function PayerDirectoryTab() {
           </thead>
           <tbody>
             {payers.length === 0 && (
-              <tr><td colSpan={7} className="text-center py-10 text-muted-foreground">No payers in directory. Add one to get started.</td></tr>
+              <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No payers in directory. Add one to get started.</td></tr>
             )}
             {payers.map(p => (
               <tr key={p.id} className="border-b hover:bg-muted/30 transition-colors">
                 <td className="p-3 font-medium">{p.payer_name}</td>
                 <td className="p-3">
                   <Badge variant="outline" className="text-xs capitalize">{p.payer_type ?? "—"}</Badge>
+                </td>
+                <td className="p-3">
+                  {payerMissingFields(p).length === 0 ? (
+                    <span className="text-xs text-[hsl(var(--status-green))] font-medium" data-testid="payer-ready">
+                      Ready to bill · {p.oa_payer_id} · {p.claim_filing_indicator}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[hsl(var(--status-yellow))] font-medium" data-testid="payer-not-ready">
+                      Not ready to bill: add {payerMissingFields(p).join(" and ")}
+                    </span>
+                  )}
                 </td>
                 <td className="p-3"><EnrollmentBadges e={enrollments[p.id]} /></td>
                 <td className="p-3">
@@ -290,6 +312,42 @@ export function PayerDirectoryTab() {
                   {PAYER_TYPES.map(t => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="rounded-md border p-3 space-y-3 bg-muted/20">
+              <p className="text-sm font-semibold">Electronic billing</p>
+              <p className="text-xs text-muted-foreground">
+                Both fields are required before a claim can be billed to this payer. Look up the payer ID in
+                your Office Ally payer list; it is specific to the payer and must match exactly.
+              </p>
+              <div>
+                <Label htmlFor="oa-payer-id">Office Ally payer ID</Label>
+                <Input
+                  id="oa-payer-id"
+                  value={form.oa_payer_id}
+                  onChange={e => setForm(f => ({ ...f, oa_payer_id: e.target.value }))}
+                  placeholder="From your Office Ally payer list"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <Label htmlFor="claim-filing-indicator">Claim filing indicator</Label>
+                <Select
+                  value={form.claim_filing_indicator || undefined}
+                  onValueChange={v => setForm(f => ({ ...f, claim_filing_indicator: v }))}
+                >
+                  <SelectTrigger id="claim-filing-indicator"><SelectValue placeholder="Choose the payer's program" /></SelectTrigger>
+                  <SelectContent>
+                    {CLAIM_FILING_INDICATORS.map(c => (
+                      <SelectItem key={c.code} value={c.code}>{c.code} · {c.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {payerMissingFields(form).length > 0 && (
+                <p className="text-xs text-[hsl(var(--status-yellow))]" role="status">
+                  Not ready to bill yet: add {payerMissingFields(form).join(" and ")}.
+                </p>
+              )}
             </div>
             <div>
               <Label>Phone Number</Label>

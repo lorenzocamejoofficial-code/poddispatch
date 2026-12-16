@@ -9,8 +9,9 @@
  * The existing exports stay; they now delegate to evaluateClaimReadiness so
  * behavior at the export gate is unchanged.
  */
-import { parseAddressString, timelyFilingDays, type ClaimForEDI } from "./edi-837p-generator";
+import { ambulanceLocationParts, parseAddressString, timelyFilingDays, type ClaimForEDI } from "./edi-837p-generator";
 import type { PayerResolution } from "./payer-directory-lookup";
+import { describePayerBlock, PAYER_DIRECTORY_PATH } from "./payer-directory-rules";
 import { locationTypeCode, dialysisSubtypeUnconfirmed } from "./ambulance-modifier";
 import { isValidMbi } from "./mbi";
 import { normalizeTransportKind } from "./transport-vocabulary";
@@ -52,6 +53,13 @@ export interface ReadinessInputs {
    *  uploadDates null = the lookup failed (reported as unverified). */
   pcsDocument?: { uploadDates: string[] | null };
   billingState?: string | null;
+  /**
+   * Set by every 837P gate (download, queue, submit) AFTER the claim's pickup
+   * and drop-off addresses were resolved (see claim-transport-address.ts).
+   * When true, a pickup or drop-off without street, city, state and ZIP is a
+   * hard block — the file never carries an incomplete Loop 2310E / 2310F.
+   */
+  checkTransportAddresses?: boolean;
   /**
    * Result of resolvePayerForClaim() for this claim, computed upstream by the
    * queue layer (see queue-claims-for-submission.ts). When present, drives the
@@ -492,8 +500,8 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
     const r = inputs.payerResolution;
     push({
       field: "payer_name", severity: "block",
-      message: `Payer not in directory: ${r.reason}${r.detail ? ` - ${r.detail}` : ""}`,
-      fixPath: "/billing-settings?tab=payer-directory",
+      message: r.detail || describePayerBlock(r.reason, { payerName: claim.payer_name, payerType: claim.payer_type }),
+      fixPath: PAYER_DIRECTORY_PATH,
       fixLabel: "Open payer directory",
     });
   }
@@ -606,6 +614,41 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
       fixPath: zipFixPath,
       fixLabel: zipFixLabel,
     });
+  }
+
+  // Pickup / drop-off address completeness (X12 005010X222A1 Loops 2310E /
+  // 2310F: N3 street + N4 city, state, ZIP). Uses the exact values the 837P
+  // would print, so the gate and the file cannot disagree.
+  if (inputs.checkTransportAddresses) {
+    for (const end of ["origin", "destination"] as const) {
+      const parts = ambulanceLocationParts(claim as ClaimForEDI, end);
+      if (parts.complete) continue;
+      // The pickup ZIP rule above already reports a pickup missing only its ZIP.
+      if (end === "origin" && parts.missing.length === 1 && parts.missing[0] === "ZIP") continue;
+      const label = end === "origin" ? "Pickup" : "Drop-off";
+      const type = String((end === "origin" ? claim.origin_type : claim.destination_type) ?? "").toLowerCase();
+      const isResidence = type.includes("resid");
+      const facName = String((end === "origin" ? claim.pickup_facility_name : claim.dropoff_facility_name) ?? "").trim();
+      const isOneoff = !!claim.is_oneoff || !claim.patient_id;
+      const missing = parts.missing.join(", ");
+      if (isResidence) {
+        push({
+          field: `${end}_address`, severity: "block",
+          message: `${label} address is incomplete (missing ${missing}). Enter the full street, city, state and ZIP for the patient's residence.`,
+          fixPath: isOneoff ? (tripPath ? `${tripPath}&focus=${end}_address` : undefined) : patientFix("address"),
+          fixLabel: isOneoff ? (tripPath ? "Fix in PCR" : undefined) : "Fix in patient chart",
+        });
+      } else {
+        push({
+          field: `${end}_address`, severity: "block",
+          message: facName
+            ? `${label} address is incomplete (missing ${missing}). Add the full street, city, state and ZIP to the facility "${facName}".`
+            : `${label} address is incomplete (missing ${missing}). Add this location to Facilities with its full street, city, state and ZIP, using the same name as on the trip.`,
+          fixPath: "/facilities",
+          fixLabel: "Open Facilities",
+        });
+      }
+    }
   }
 
   // ---- Biller-stage pre-submission checks (additive) ----------------------

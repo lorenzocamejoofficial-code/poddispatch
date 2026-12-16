@@ -153,7 +153,11 @@ export interface SubmitterInfo {
    *  Defaults to "OFFICE ALLY" when not supplied. */
   receiver_name?: string;
   /** ISA15 Usage Indicator: "P" = Production (default), "T" = Test (OATEST).
-   *  When test_mode is enabled on vendor_clearinghouse_settings, set this to "T". */
+   *  Decided ONLY by company type via isTestCompanyRow (submission-mode.ts):
+   *  sandbox / test-tenant company = "T", real company = "P". The vendor
+   *  test_mode column is a creator-only diagnostic flag and never sets this.
+   *  Office Ally itself routes test files by the OATEST file-name keyword
+   *  (generateEDIFilename), not by ISA15. */
   usage_indicator?: "P" | "T";
 }
 
@@ -297,6 +301,60 @@ export function extractFacilityName(location: string | null | undefined): string
     return "";
   }
   return trimmed;
+}
+
+export interface AmbulanceLocationParts {
+  /** NM103 of Loop 2310E / 2310F. */
+  facilityName: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  /** True only when street, city, state and ZIP are all usable. */
+  complete: boolean;
+  /** Human names of the parts that are missing (empty when complete). */
+  missing: string[];
+}
+
+/**
+ * The exact values Loop 2310E (pickup) / 2310F (drop-off) print for a claim,
+ * plus whether they form a complete address. Shared by the generator and the
+ * readiness gate so the gate can never pass an address the file would print
+ * incomplete. X12 005010X222A1 requires N3 (street) and N4 (city, state, ZIP)
+ * in both loops; the pickup ZIP also drives Medicare ambulance pricing.
+ *
+ * Derivation is unchanged from the original inline code for every complete
+ * address. There is no placeholder street: a facility NAME standing in for
+ * the street (the trip stored only the name) counts as missing.
+ */
+export function ambulanceLocationParts(
+  claim: Pick<ClaimForEDI,
+    "origin_address" | "origin_city" | "origin_state" | "origin_zip" | "origin_type" | "pickup_facility_name" |
+    "destination_address" | "destination_city" | "destination_state" | "destination_zip" | "dropoff_facility_name">,
+  end: "origin" | "destination",
+): AmbulanceLocationParts {
+  const isOrigin = end === "origin";
+  const rawAddress = (isOrigin ? claim.origin_address : claim.destination_address) || "";
+  const parsed = parseAddressString(rawAddress);
+  const street = parsed.street || rawAddress || "";
+  const city = (isOrigin ? claim.origin_city : claim.destination_city) || parsed.city || "";
+  const state = (isOrigin ? claim.origin_state : claim.destination_state) || parsed.state || "";
+  const zip = (isOrigin ? claim.origin_zip : claim.destination_zip) || parsed.zip || "";
+  let facilityName: string;
+  if (isOrigin) {
+    const isResidenceOrigin = claim.origin_type && claim.origin_type.toLowerCase().includes("resid");
+    facilityName = isResidenceOrigin ? "PATIENT RESIDENCE" : (claim.pickup_facility_name || "").toUpperCase();
+  } else {
+    facilityName = (claim.dropoff_facility_name || "").toUpperCase();
+  }
+  const rawName = ((isOrigin ? claim.pickup_facility_name : claim.dropoff_facility_name) || "").trim().toUpperCase();
+  const streetNorm = street.trim().toUpperCase();
+  const missing: string[] = [];
+  if (!streetNorm || (rawName && streetNorm === rawName)) missing.push("street");
+  if (!city.trim()) missing.push("city");
+  if (!US_STATES.has(state.trim().toUpperCase())) missing.push("state");
+  if (!/^\d{5}(?:-?\d{4})?$/.test(String(zip).trim())) missing.push("ZIP");
+  return { facilityName, street, city, state, zip, complete: missing.length === 0, missing };
 }
 
 /** Ambulance O/D modifier resolver — see src/lib/ambulance-modifier.ts.
@@ -734,31 +792,30 @@ export function generateEDI837P(
     // type — the pickup ZIP drives the GPCI / geographic payment adjustment.
     // For residences, NM103 must be "PATIENT RESIDENCE" (non-person entity)
     // per CMS ambulance billing guidelines. NM102 stays "2".
-    if (claim.origin_address || claim.origin_zip) {
-      const origAddr = parseAddressString(claim.origin_address);
-      const origStreet = origAddr.street || claim.origin_address || "UNKNOWN";
-      const origCity = claim.origin_city || origAddr.city || "";
-      const origState = claim.origin_state || origAddr.state || "";
-      const origZip = claim.origin_zip || origAddr.zip || "";
-      const isResidenceOrigin = claim.origin_type && claim.origin_type.toLowerCase().includes("resid");
-      const origFacName = isResidenceOrigin ? "PATIENT RESIDENCE" : (claim.pickup_facility_name || "").toUpperCase();
-      addSeg(["NM1", "PW", "2", origFacName, "", "", "", "", "", ""].join(ES));
-      addSeg(["N3", origStreet].join(ES));
-      addSeg(["N4", origCity, origState, origZip].join(ES));
+    // An incomplete pickup address is never printed: the readiness gate holds
+    // the claim first, and this throw is the backstop if a caller bypasses it.
+    const orig = ambulanceLocationParts(claim, "origin");
+    if (!orig.complete) {
+      throw new Error(
+        `generateEDI837P: claim ${claim.claim_id} pickup address is incomplete (missing ${orig.missing.join(", ")}). ` +
+        `Loop 2310E needs street, city, state and ZIP.`
+      );
     }
+    addSeg(["NM1", "PW", "2", orig.facilityName, "", "", "", "", "", ""].join(ES));
+    addSeg(["N3", orig.street].join(ES));
+    addSeg(["N4", orig.city, orig.state, orig.zip].join(ES));
 
     // --- Loop 2310F: Ambulance Dropoff Location ---
-    if (claim.destination_address || claim.destination_zip) {
-      const destAddr = parseAddressString(claim.destination_address);
-      const destStreet = destAddr.street || claim.destination_address || "UNKNOWN";
-      const destCity = claim.destination_city || destAddr.city || "";
-      const destState = claim.destination_state || destAddr.state || "";
-      const destZip = claim.destination_zip || destAddr.zip || "";
-      const destFacName = (claim.dropoff_facility_name || "").toUpperCase();
-      addSeg(["NM1", "45", "2", destFacName, "", "", "", "", "", ""].join(ES));
-      addSeg(["N3", destStreet].join(ES));
-      addSeg(["N4", destCity, destState, destZip].join(ES));
+    const dest = ambulanceLocationParts(claim, "destination");
+    if (!dest.complete) {
+      throw new Error(
+        `generateEDI837P: claim ${claim.claim_id} drop-off address is incomplete (missing ${dest.missing.join(", ")}). ` +
+        `Loop 2310F needs street, city, state and ZIP.`
+      );
     }
+    addSeg(["NM1", "45", "2", dest.facilityName, "", "", "", "", "", ""].join(ES));
+    addSeg(["N3", dest.street].join(ES));
+    addSeg(["N4", dest.city, dest.state, dest.zip].join(ES));
 
     // --- Loop 2320 / 2330A / 2330B: Coordination of Benefits (COB) ---
     // Emitted only on secondary claims (claim has primary adjudication on file).
@@ -989,7 +1046,7 @@ export function validateClaimForEDI(claim: ClaimForEDI, billingState?: string | 
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { evaluateClaimReadiness, readinessToErrorStrings } = require("./claim-readiness") as typeof import("./claim-readiness");
   return readinessToErrorStrings(
-    evaluateClaimReadiness({ claim, billingState }).filter((i) => i.severity === "block"),
+    evaluateClaimReadiness({ claim, billingState, checkTransportAddresses: true }).filter((i) => i.severity === "block"),
   );
 }
 

@@ -19,3 +19,11 @@
 # Creator-side exposure lock-down (approved plan 2026-12-15)
 - [x] Findings 1-12 and decisions A-E built and checked against the live database as owner, crew, signed-out and creator
 - [ ] Signed-in walkthrough of creator screens (company detail, tickets, quarantine, email activity) not done (MFA)
+
+# 837P fixes (approved 2026-12-16, plan in .lovable/plan.md)
+- [x] Item 3: payer directory form (OA payer ID + filing indicator), readable block messages, dead link, setup guidance, payer name on claim
+- [x] Item 1: shared origin/destination address resolution, export/submit blocker, no UNKNOWN, trigger snapshot, backfill unsent only
+- [x] Item 2: ISA15 by company type on download + submit; vendor test_mode creator-only; Peachtree flagged sandbox
+- [ ] Signed-in walkthrough of the new payer form and a fresh 837P download not done (MFA)
+- [ ] Address hold shows at export/submit, not yet on the Billing board claim card (needs owner go-ahead)
+- Waiting on: verified Office Ally payer IDs (Lorenzo); decision whether test companies should send ISA15=P per Office Ally's guide

@@ -32,7 +32,7 @@ const STEPS = [
     icon: DollarSign,
     title: "Verify Your Rates",
     description: "Confirm your charge master rates by payer.",
-    blurb: "Confirm base rate and mileage rate for each payer type you actually bill (based on your signup payer mix). We'll auto-complete this step once every billed payer has base and mileage rates set and confirmed.",
+    blurb: "Confirm base rate and mileage rate for each payer type you actually bill (based on your signup payer mix). We'll auto-complete this step once every billed payer has base and mileage rates set and confirmed. Before your first claim, also add each payer's Office Ally payer ID and claim filing indicator under Billing & Claims → Payer Directory.",
     cta: "Go to Charge Master",
     route: ONBOARDING_STEP_ROUTES.rates,
     progressKey: "step_rates_verified" as const,

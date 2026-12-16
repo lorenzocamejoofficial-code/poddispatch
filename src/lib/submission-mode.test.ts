@@ -10,7 +10,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { isTestCompanyRow } from "@/lib/submission-mode";
-import { generateEDI837P, type ProviderInfo, type SubmitterInfo } from "@/lib/edi-837p-generator";
+import { generateEDI837P, generateEDIFilename, type ProviderInfo, type SubmitterInfo } from "@/lib/edi-837p-generator";
 import { fixtureClaim } from "@/lib/claim-parity.test";
 
 const provider: ProviderInfo = {
@@ -69,5 +69,35 @@ describe("ISA15 parity", () => {
     const isTest = isTestCompanyRow({ is_sandbox: true, creator_test_tenant: false });
     const edi = generateEDI837P([fixtureClaim()], providerMap, submitter(isTest));
     expect(isa15(edi)).toBe("T");
+  });
+});
+
+
+describe("download and submit share the company-type rule", () => {
+  // Source guard: neither path may read the vendor test_mode value to choose
+  // the envelope. (Office Ally routes test files by the OATEST file name; the
+  // company type decides both that name and ISA15.)
+  const read = (rel: string) =>
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require("fs").readFileSync(require("path").resolve(__dirname, rel), "utf8") as string;
+
+  it("the 837P download page decides the envelope with isTestCompanyRow", () => {
+    const src = read("../pages/EDIExport.tsx");
+    expect(src).toContain('usage_indicator: isTestCompany ? "T" : "P"');
+    expect(src).toContain("isTestCompanyRow(company");
+    expect(src).not.toMatch(/row\.test_mode/);
+  });
+
+  it("the submit path decides the envelope with isTestCompanyRow", () => {
+    const src = read("./queue-claims-for-submission.ts");
+    expect(src).toContain("isTestCompanyRow(company)");
+    expect(src).toContain('usage_indicator: testMode ? "T" : "P"');
+    expect(src).not.toMatch(/vendor[^\n]*test_mode\s*===/);
+  });
+
+  it("test companies get the OATEST file name, real companies do not", () => {
+    expect(generateEDIFilename(isTestCompanyRow({ is_sandbox: true }))).toContain("OATEST");
+    expect(generateEDIFilename(isTestCompanyRow({ creator_test_tenant: true }))).toContain("OATEST");
+    expect(generateEDIFilename(isTestCompanyRow({ is_sandbox: false, creator_test_tenant: false }))).not.toContain("OATEST");
   });
 });

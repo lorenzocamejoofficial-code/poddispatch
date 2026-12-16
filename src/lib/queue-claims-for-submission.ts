@@ -33,6 +33,7 @@ import { pcsDocumentDatesFor } from "@/lib/pcs-document";
 import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { logAuditEvent } from "@/lib/audit-logger";
 import { resolvePayerForClaim, type PayerResolution } from "@/lib/payer-directory-lookup";
+import { applyTransportAddresses, loadTransportAddressContext } from "@/lib/claim-transport-address";
 import { isSelfPayClass } from "@/lib/payer-class";
 import { isTestCompanyRow } from "@/lib/submission-mode";
 
@@ -321,6 +322,8 @@ export async function queueClaimsForSubmission(
     f ? { facility_type: f.facility_type, dialysis_subtype: f.dialysis_subtype ?? null } : null;
 
   // ── 4. Build ClaimForEDI[] + validate ──────────────────────────────────
+  // Shared pickup/drop-off address resolution (same helper as the download path).
+  const addressCtx = await loadTransportAddressContext(companyId, claims.map((c: any) => c.trip_id));
   const ediClaims: ClaimForEDI[] = [];
   const blocked: { claimId: string; issues: ReadinessIssue[] }[] = [];
   const acceptedClaimIds: string[] = [];
@@ -377,7 +380,7 @@ export async function queueClaimsForSubmission(
       payer_type: c.payer_type,
     });
 
-    const ec: ClaimForEDI = {
+    const ecRaw: ClaimForEDI = {
       claim_id: c.id,
       company_id: companyId,
       patient_name: `${patientLast || "UNKNOWN"}, ${patientFirst || "UNKNOWN"}`,
@@ -440,6 +443,7 @@ export async function queueClaimsForSubmission(
       primary_impression_other: (trip.assessment_json || {})?.primary_impression_other ?? null,
       cob: cobByClaimId[c.id] ?? null,
     };
+    const ec: ClaimForEDI = applyTransportAddresses(ecRaw, { id: c.trip_id, ...trip }, addressCtx);
 
     const issues = evaluateClaimReadiness({
       claim: {
@@ -453,6 +457,7 @@ export async function queueClaimsForSubmission(
       },
       pcsDocument: { uploadDates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id) },
       billingState: providerInfo.state,
+      checkTransportAddresses: true,
       payerResolution,
       patient: {
         prior_auth_utn: pat.prior_auth_utn ?? null,
