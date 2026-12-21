@@ -41,7 +41,7 @@ import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { useAuth } from "@/hooks/useAuth";
 import { resolvePayerForClaim } from "@/lib/payer-directory-lookup";
 import { PayerSetupNotice } from "@/components/billing/PayerSetupNotice";
-import { isTestCompanyRow } from "@/lib/submission-mode";
+import { isTestCompanyRow, usageIndicatorFor } from "@/lib/submission-mode";
 import { applyTransportAddresses, buildTransportEndpointFields, loadTransportAddressContext } from "@/lib/claim-transport-address";
 
 // Resolve payer_directory rows for a batch of claims before EDI generation.
@@ -67,6 +67,7 @@ async function resolvePayersForClaims(
     claims.map(async (c) => {
       const r = await resolvePayerForClaim({
         company_id: companyId,
+        catalog_payer_id: (c as any).catalog_payer_id ?? null,
         payer_name: c.payer_name,
         payer_type: c.payer_type,
       });
@@ -278,8 +279,9 @@ export default function EDIExport() {
 
     // Live vs test is decided ONLY by company type — the same rule the submit
     // path uses (queue-claims-for-submission.ts). Sandbox / test-tenant
-    // companies always produce the OATEST file name + ISA15=T; real companies
-    // always produce ISA15=P. The vendor test_mode value never changes this.
+    // companies always produce the OATEST file name; real companies never do.
+    // ISA15 is "P" for every file (Office Ally: the OATEST file name is the
+    // only test signal). The vendor test_mode value never changes this.
     const isTestCompany = isTestCompanyRow(company as any);
     setTestMode(isTestCompany);
 
@@ -320,7 +322,7 @@ export default function EDIExport() {
         contact_phone: row.contact_phone || "",
         receiver_id: row.receiver_id || "330897513",
         receiver_name: row.receiver_name || "OFFICE ALLY",
-        usage_indicator: isTestCompany ? "T" : "P",
+        usage_indicator: usageIndicatorFor(company as any),
       });
     }
   }, [activeCompanyId]);
@@ -478,7 +480,7 @@ export default function EDIExport() {
       if (payerFailures.length > 0) {
         const detailLines = payerFailures
           .slice(0, 10)
-          .map((f) => `• ${f.patient_name}: ${f.detail || "Payer is not set up in your payer directory."}`)
+          .map((f) => `• ${f.patient_name}: ${f.detail || "This payer is not set up for electronic billing yet."}`)
           .join("\n");
         toast.error(
           `${payerFailures.length} of ${selectedClaims.length} claim(s) held back from export. Open Billing & Claims → Payer Directory to fix:\n${detailLines}`,
@@ -875,7 +877,7 @@ export default function EDIExport() {
       if (payerFailures.length > 0) {
         const detailLines = payerFailures
           .slice(0, 10)
-          .map((f) => `• ${f.patient_name}: ${f.detail || "Payer is not set up in your payer directory."}`)
+          .map((f) => `• ${f.patient_name}: ${f.detail || "This payer is not set up for electronic billing yet."}`)
           .join("\n");
         toast.error(
           `${payerFailures.length} of ${selectedClaims.length} claim(s) held back from submission. Open Billing & Claims → Payer Directory to fix:\n${detailLines}`,
@@ -1097,7 +1099,7 @@ export default function EDIExport() {
             <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <AlertDescription className="text-sm">
               <strong>This is a sandbox / test company.</strong> Every 837P file it generates uses the OATEST
-              file name and the test envelope (ISA15=T), and its claims are tagged as test submissions.
+              file name, which is how Office Ally recognises a test file, and its claims are tagged as test submissions.
               Office Ally checks the format only; nothing reaches a payer.
             </AlertDescription>
           </Alert>
@@ -1594,8 +1596,8 @@ export default function EDIExport() {
                 <Alert className="border-amber-400/50 bg-amber-50/60 dark:bg-amber-950/20">
                   <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <AlertDescription className="text-xs">
-                    This file will be tagged <strong>TEST</strong> in the X12 envelope (ISA15=T) and routed to
-                    OATEST. Office Ally will validate format but won't pay or adjudicate.
+                    This file is a <strong>TEST</strong> file: its name carries OATEST, which routes it to Office
+                    Ally's test path. Office Ally will validate format but won't pay or adjudicate.
                   </AlertDescription>
                 </Alert>
               )}

@@ -11,7 +11,7 @@
  */
 import { ambulanceLocationParts, parseAddressString, timelyFilingDays, type ClaimForEDI } from "./edi-837p-generator";
 import type { PayerResolution } from "./payer-directory-lookup";
-import { describePayerBlock, PAYER_DIRECTORY_PATH } from "./payer-directory-rules";
+import { describePayerBlock, payerBlockIsChartFix, PAYER_DIRECTORY_PATH } from "./payer-directory-rules";
 import { locationTypeCode, dialysisSubtypeUnconfirmed } from "./ambulance-modifier";
 import { isValidMbi } from "./mbi";
 import { normalizeTransportKind } from "./transport-vocabulary";
@@ -501,8 +501,8 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
     push({
       field: "payer_name", severity: "block",
       message: r.detail || describePayerBlock(r.reason, { payerName: claim.payer_name, payerType: claim.payer_type }),
-      fixPath: PAYER_DIRECTORY_PATH,
-      fixLabel: "Open payer directory",
+      fixPath: payerBlockIsChartFix(r.reason) ? patientFix("primary_payer") : PAYER_DIRECTORY_PATH,
+      fixLabel: payerBlockIsChartFix(r.reason) ? "Fix in patient chart" : "Open payer directory",
     });
   }
 

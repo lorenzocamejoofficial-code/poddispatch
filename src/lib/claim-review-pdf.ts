@@ -262,6 +262,7 @@ async function loadClaimEnvelope(claimId: string): Promise<ResolvedClaim> {
   // Resolve payer through the same path the generator uses.
   const resolution: PayerResolution = await resolvePayerForClaim({
     company_id: c.company_id,
+    catalog_payer_id: (c as any).catalog_payer_id ?? null,
     payer_name: c.payer_name,
     payer_type: c.payer_type,
   });

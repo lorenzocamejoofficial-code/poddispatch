@@ -1,4 +1,5 @@
 import { normalizePayerClass } from "@/lib/payer-class";
+import { InsurancePlanPicker } from "@/components/patients/InsurancePlanPicker";
 import { IntakeAxes, IntakeFieldError } from "@/components/patients/IntakeAxes";
 import { intakeAxes, missingIntakeFields } from "@/lib/intake-axis-policy";
 import { normalizePayerKey } from "@/lib/payer-vocabulary";
@@ -154,6 +155,7 @@ export default function Patients() {
     standing_order: false, special_handling: "",
     primary_payer: "", secondary_payer: "", member_id: "", secondary_member_id: "",
     secondary_group_number: "", secondary_payer_id: "", secondary_payer_phone: "",
+    primary_catalog_payer_id: "", secondary_catalog_payer_id: "",
     tertiary_payer: "", tertiary_member_id: "",
     tertiary_group_number: "", tertiary_payer_id: "", tertiary_payer_phone: "",
     auth_required: false, auth_expiration: "", trips_per_week_limit: "",
@@ -287,6 +289,7 @@ export default function Patients() {
       standing_order: false, special_handling: "",
       primary_payer: "", secondary_payer: "", member_id: "", secondary_member_id: "",
       secondary_group_number: "", secondary_payer_id: "", secondary_payer_phone: "",
+    primary_catalog_payer_id: "", secondary_catalog_payer_id: "",
       tertiary_payer: "", tertiary_member_id: "",
       tertiary_group_number: "", tertiary_payer_id: "", tertiary_payer_phone: "",
       auth_required: false, auth_expiration: "", trips_per_week_limit: "",
@@ -367,6 +370,8 @@ export default function Patients() {
       secondary_member_id: (p as any).secondary_member_id ?? "",
       secondary_group_number: (p as any).secondary_group_number ?? "",
       secondary_payer_id: (p as any).secondary_payer_id ?? "",
+      primary_catalog_payer_id: (p as any).primary_catalog_payer_id ?? "",
+      secondary_catalog_payer_id: (p as any).secondary_catalog_payer_id ?? "",
       secondary_payer_phone: (p as any).secondary_payer_phone ?? "",
       tertiary_payer: (p as any).tertiary_payer ?? "",
       tertiary_member_id: (p as any).tertiary_member_id ?? "",
@@ -538,6 +543,9 @@ export default function Patients() {
       secondary_member_id: form.secondary_member_id || null,
       secondary_group_number: form.secondary_group_number || null,
       secondary_payer_id: form.secondary_payer_id || null,
+      // Specific plan from the shared payer list; blank = the standard payer for the class.
+      primary_catalog_payer_id: form.primary_payer ? (form.primary_catalog_payer_id || null) : null,
+      secondary_catalog_payer_id: form.secondary_payer ? (form.secondary_catalog_payer_id || null) : null,
       secondary_payer_phone: normalizePhone(form.secondary_payer_phone),
       tertiary_payer: form.tertiary_payer ? form.tertiary_payer.toLowerCase().trim() : null,
       tertiary_member_id: form.tertiary_member_id || null,
@@ -1105,7 +1113,12 @@ export default function Patients() {
 
                   <IntakeAxes transport={form.transport_type} payer={form.primary_payer}
                     onTransportChange={v => handleTransportTypeChange(v as TransportType)}
-                    onPayerChange={v => setForm({ ...form, primary_payer: v })} issues={intakeIssues} />
+                    onPayerChange={v => setForm({ ...form, primary_payer: v, primary_catalog_payer_id: "" })} issues={intakeIssues} />
+
+                  {axes.insurance && (
+                    <InsurancePlanPicker payer={form.primary_payer} value={form.primary_catalog_payer_id}
+                      onChange={v => setForm({ ...form, primary_catalog_payer_id: v })} />
+                  )}
 
                   {/* Upstream claim-readiness preview — surfaces obvious
                       blockers (missing DOB, member ID, address, payer, PCS)
@@ -1414,7 +1427,7 @@ export default function Patients() {
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <Label>Secondary Payer<PCRTooltip text={ADMIN_TOOLTIPS.secondary_payer} /></Label>
-                            <Select value={form.secondary_payer || "none"} onValueChange={v => setForm({ ...form, secondary_payer: v === "none" ? "" : v })}>
+                            <Select value={form.secondary_payer || "none"} onValueChange={v => setForm({ ...form, secondary_payer: v === "none" ? "" : v, secondary_catalog_payer_id: "" })}>
                               <SelectTrigger><SelectValue placeholder="Select payer" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="none">— None —</SelectItem>
@@ -1430,6 +1443,11 @@ export default function Patients() {
                             <Input value={form.secondary_member_id} onChange={e => setForm({ ...form, secondary_member_id: e.target.value })} />
                           </div>
                         </div>
+                        {form.secondary_payer && (
+                          <InsurancePlanPicker payer={form.secondary_payer} value={form.secondary_catalog_payer_id}
+                            label="Secondary insurance plan" id="secondary-insurance-plan"
+                            onChange={v => setForm({ ...form, secondary_catalog_payer_id: v })} />
+                        )}
                         <div className="grid grid-cols-3 gap-3">
                           <div>
                             <Label className="text-xs">Group Number</Label>

@@ -1,17 +1,20 @@
 /**
- * Payer directory rules shared by the directory form, the lookup and every
- * claim gate.
+ * Payer rules shared by the creator Payer Catalog, the customer Payer
+ * Directory tab, the lookup and every claim gate.
  *
+ * - The payer -> Office Ally payer ID -> filing indicator mapping is central
+ *   (payer_catalog, creator-owned). Customers never enter either value; the
+ *   matching rule itself lives in the import-free payer-catalog-core.ts.
  * - CLAIM_FILING_INDICATORS: the X12 005010X222A1 SBR09 codes the 837P
- *   generator and the payer_directory CHECK constraint accept. Labels are the
- *   TR3 code definitions. No payer IDs live here: Office Ally payer IDs vary
- *   by payer/contractor and must be entered by the biller from the Office
- *   Ally payer list — never pre-filled or guessed.
- * - isPayerReadyToBill: an entry can be billed only with BOTH an Office Ally
- *   payer ID and a filing indicator.
- * - describePayerBlock: human-readable, actionable block text. Never includes
- *   company ids, table names or any patient data.
+ *   generator and the catalog CHECK constraint accept, with TR3 labels.
+ * - describePayerBlock: human-readable, actionable block text. Never asks a
+ *   customer for a payer ID, and never includes company ids, table names or
+ *   patient data.
  */
+import {
+  resolvePayerFromCatalog, needsEnrollmentWarning,
+  type CatalogPayerRow, type EnrollmentFlags,
+} from "./payer-catalog-core";
 
 /** Where the Payer Directory tab actually lives. */
 export const PAYER_DIRECTORY_PATH = "/billing?tab=payer-directory";
@@ -75,6 +78,8 @@ export function payerDisplayLabel(payerName?: string | null, payerType?: string 
 
 export type PayerBlockReason =
   | "no_directory_match"
+  | "plan_required"
+  | "lookup_failed"
   | "directory_row_missing_oa_payer_id"
   | "missing_claim_filing_indicator"
   | "ambiguous_payer_type"
@@ -87,47 +92,80 @@ export function describePayerBlock(
 ): string {
   const claimPayer = payerDisplayLabel(ctx.payerName, ctx.payerType);
   const entry = (ctx.directoryName ?? "").trim() || claimPayer;
+  const classLabel = TYPE_LABELS[(ctx.payerType ?? "").trim().toLowerCase()] ?? "";
   switch (reason) {
     case "no_directory_match":
-      return `Add ${claimPayer} to your payer directory (with its Office Ally payer ID and claim filing indicator) before billing this claim.`;
+      return `${claimPayer} isn't set up for electronic billing yet. Contact PodDispatch support to have it added.`;
+    case "plan_required":
+      return `Choose this patient's ${classLabel ? `${classLabel} ` : ""}insurance plan on the patient chart. If the plan isn't listed, contact PodDispatch support.`;
     case "directory_row_missing_oa_payer_id":
-      return `The payer directory entry "${entry}" is missing its Office Ally payer ID. Add it before billing this claim.`;
     case "missing_claim_filing_indicator":
-      return `The payer directory entry "${entry}" is missing its claim filing indicator. Add it before billing this claim.`;
+      return `${entry} isn't ready for electronic billing yet. Contact PodDispatch support.`;
     case "ambiguous_payer_type":
-      return `Your payer directory has more than one ${claimPayer} payer. Choose the specific payer on the patient chart so this claim goes to the right one.`;
+      return `More than one payer matches ${claimPayer}. Choose the specific insurance plan on the patient chart so this claim goes to the right one.`;
+    case "lookup_failed":
+      return "The payer list could not be loaded. Reload the page and try again.";
     case "missing_inputs":
     default:
       return "This claim has no payer. Set the primary payer on the patient chart.";
   }
 }
 
-export interface PayerSetupSummary {
-  status: "empty" | "incomplete" | "ready";
+/** True when the fix for a payer hold is on the patient chart (not support). */
+export function payerBlockIsChartFix(reason: PayerBlockReason): boolean {
+  return reason === "plan_required" || reason === "ambiguous_payer_type" || reason === "missing_inputs";
+}
+
+export interface PayerAttention {
+  status: "ready" | "attention";
+  /** Unsent claims whose patient still needs a specific plan chosen. */
+  planNeeded: number;
+  /** Unsent claims whose payer is not in the shared list yet. */
+  notSetUp: string[];
+  /** Enrollment-required payers this company bills without confirmed enrollment. */
+  enrollmentPending: string[];
   title: string;
   body: string;
 }
 
-/** Setup guidance for a company's whole directory (drives PayerSetupNotice). */
-export function payerSetupSummary(
-  rows: Array<PayerReadinessRow & { payer_name?: string | null }>,
-): PayerSetupSummary {
-  if (rows.length === 0) {
-    return {
-      status: "empty",
-      title: "Set up your payers before your first claim",
-      body: "Add each payer you bill (for example Medicare or Medicaid) with its Office Ally payer ID and claim filing indicator. Claims cannot be exported or submitted until their payer is set up.",
-    };
+/**
+ * What a company's billing team actually has to act on. Nothing here asks
+ * the customer for a payer ID: the shared payer list is PodDispatch's job.
+ */
+export function payerAttentionSummary(
+  claims: ReadonlyArray<{ catalog_payer_id?: string | null; payer_name?: string | null; payer_type?: string | null }>,
+  catalog: ReadonlyArray<CatalogPayerRow>,
+  enrollments: ReadonlyArray<EnrollmentFlags>,
+): PayerAttention {
+  let planNeeded = 0;
+  const notSetUp = new Set<string>();
+  const enrollmentPending = new Set<string>();
+  for (const c of claims) {
+    const r = resolvePayerFromCatalog(catalog, c);
+    if (r.ok === true) {
+      if (needsEnrollmentWarning(r.row, enrollments)) enrollmentPending.add(r.row.payer_name);
+    } else if (r.reason === "plan_required" || r.reason === "ambiguous_payer_type") {
+      planNeeded += 1;
+    } else if (r.reason !== "missing_inputs") {
+      notSetUp.add(r.row?.payer_name ?? payerDisplayLabel(c.payer_name, c.payer_type));
+    }
   }
-  const notReady = rows.filter((r) => !isPayerReadyToBill(r));
-  if (notReady.length > 0) {
-    const names = notReady.map((r) => (r.payer_name ?? "").trim() || "Unnamed payer");
-    const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
-    return {
-      status: "incomplete",
-      title: `${notReady.length} payer${notReady.length === 1 ? "" : "s"} not ready to bill`,
-      body: `${shown}: add the Office Ally payer ID and claim filing indicator. Claims to these payers are held until both are filled in.`,
-    };
+  const parts: string[] = [];
+  if (planNeeded > 0) {
+    parts.push(`${planNeeded} claim${planNeeded === 1 ? "" : "s"} need${planNeeded === 1 ? "s" : ""} the patient's insurance plan chosen on the patient chart.`);
   }
-  return { status: "ready", title: "", body: "" };
+  if (enrollmentPending.size > 0) {
+    parts.push(`Enrollment is not confirmed yet for ${[...enrollmentPending].join(", ")}. Claims can still be sent but may be rejected until enrollment is approved.`);
+  }
+  if (notSetUp.size > 0) {
+    parts.push(`${[...notSetUp].join(", ")} ${notSetUp.size === 1 ? "is" : "are"} not set up for electronic billing yet. Contact PodDispatch support.`);
+  }
+  return {
+    status: parts.length === 0 ? "ready" : "attention",
+    planNeeded,
+    notSetUp: [...notSetUp],
+    enrollmentPending: [...enrollmentPending],
+    title: parts.length === 0 ? "" : "Payer items need attention",
+    body: parts.join(" "),
+  };
 }

@@ -1,15 +1,17 @@
 /**
  * Live-vs-test envelope parity gate.
  *
- * Company TYPE is the only thing that decides the ISA15 usage indicator:
- *   real company (not sandbox, not creator-test) -> ISA15 = P (live)
- *   sandbox / creator-test company               -> ISA15 = T (OATEST)
+ * Company TYPE is the only thing that decides test vs live:
+ *   real company (not sandbox, not creator-test) -> live file name
+ *   sandbox / creator-test company               -> OATEST file name
+ * ISA15 is "P" for EVERY file (Office Ally companion guide: "ISA15 Usage
+ * Indicator P — Production File. For testing, send OATEST in the filename.").
  *
  * Nothing else may influence it — not per-claim `is_simulated`, not the batch
  * contents, not the global vendor `test_mode` row.
  */
-import { describe, it, expect } from "vitest";
-import { isTestCompanyRow } from "@/lib/submission-mode";
+import { describe, it, expect, vi } from "vitest";
+import { isTestCompanyRow, usageIndicatorFor } from "@/lib/submission-mode";
 import { generateEDI837P, generateEDIFilename, type ProviderInfo, type SubmitterInfo } from "@/lib/edi-837p-generator";
 import { fixtureClaim } from "@/lib/claim-parity.test";
 
@@ -24,12 +26,12 @@ const provider: ProviderInfo = {
   phone: "4045551212",
 };
 
-const submitter = (isTest: boolean): SubmitterInfo => ({
+const submitter = (company: Parameters<typeof usageIndicatorFor>[0]): SubmitterInfo => ({
   submitter_id: "SUB123",
   submitter_name: "TEST EMS LLC",
   contact_name: "Jane Doe",
   contact_phone: "4045551212",
-  usage_indicator: isTest ? "T" : "P",
+  usage_indicator: usageIndicatorFor(company),
 });
 
 const isa15 = (edi: string): string => {
@@ -60,15 +62,28 @@ describe("ISA15 parity", () => {
   const providerMap = new Map([["co-1", provider]]);
 
   it("real company file carries ISA15=P", () => {
-    const isTest = isTestCompanyRow({ is_sandbox: false, creator_test_tenant: false });
-    const edi = generateEDI837P([fixtureClaim()], providerMap, submitter(isTest));
+    const edi = generateEDI837P([fixtureClaim()], providerMap, submitter({ is_sandbox: false, creator_test_tenant: false }));
     expect(isa15(edi)).toBe("P");
   });
 
-  it("sandbox company file carries ISA15=T", () => {
-    const isTest = isTestCompanyRow({ is_sandbox: true, creator_test_tenant: false });
-    const edi = generateEDI837P([fixtureClaim()], providerMap, submitter(isTest));
-    expect(isa15(edi)).toBe("T");
+  it("sandbox and creator-test company files also carry ISA15=P; OATEST in the file name is the only test signal", () => {
+    for (const company of [{ is_sandbox: true, creator_test_tenant: false }, { is_sandbox: false, creator_test_tenant: true }]) {
+      const edi = generateEDI837P([fixtureClaim()], providerMap, submitter(company));
+      expect(isa15(edi)).toBe("P");
+      expect(usageIndicatorFor(company)).toBe("P");
+      expect(generateEDIFilename(isTestCompanyRow(company))).toContain("OATEST");
+    }
+  });
+
+  it("a test company's file differs from a live one only by file name, never by envelope", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-15T12:00:00"));
+    vi.spyOn(Math, "random").mockReturnValue(0.123456789);
+    const test = generateEDI837P([fixtureClaim()], providerMap, submitter({ is_sandbox: true }));
+    const live = generateEDI837P([fixtureClaim()], providerMap, submitter({ is_sandbox: false }));
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    expect(test).toBe(live);
   });
 });
 
@@ -83,7 +98,8 @@ describe("download and submit share the company-type rule", () => {
 
   it("the 837P download page decides the envelope with isTestCompanyRow", () => {
     const src = read("../pages/EDIExport.tsx");
-    expect(src).toContain('usage_indicator: isTestCompany ? "T" : "P"');
+    expect(src).toContain("usage_indicator: usageIndicatorFor(company");
+    expect(src).not.toMatch(/usage_indicator:[^\n]*"T"/);
     expect(src).toContain("isTestCompanyRow(company");
     expect(src).not.toMatch(/row\.test_mode/);
   });
@@ -91,7 +107,8 @@ describe("download and submit share the company-type rule", () => {
   it("the submit path decides the envelope with isTestCompanyRow", () => {
     const src = read("./queue-claims-for-submission.ts");
     expect(src).toContain("isTestCompanyRow(company)");
-    expect(src).toContain('usage_indicator: testMode ? "T" : "P"');
+    expect(src).toContain("usage_indicator: usageIndicatorFor(company)");
+    expect(src).not.toMatch(/usage_indicator:[^\n]*"T"/);
     expect(src).not.toMatch(/vendor[^\n]*test_mode\s*===/);
   });
 

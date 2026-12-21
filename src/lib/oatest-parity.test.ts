@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("Simulation Lab shares the real export rules", () => {
-  for (const name of ["transport-address-core", "submission-mode-rule"]) {
+  for (const name of ["transport-address-core", "submission-mode-rule", "payer-catalog-core"]) {
     it(`${name}.ts copy is byte-identical apart from the header`, () => {
       const src = read(`src/lib/${name}.ts`);
       const lines = read(`supabase/functions/_shared/${name}.ts`).split("\n");
@@ -56,8 +56,8 @@ describe("Simulation Lab shares the real export rules", () => {
     for (const c of companies) {
       expect(edgeRule.isTestCompanyRow(c)).toBe(isTestCompanyRow(c));
       expect(edgeRule.usageIndicatorFor(c)).toBe(usageIndicatorFor(c));
-      expect(usageIndicatorFor(c)).toBe(isTestCompanyRow(c) ? "T" : "P");
-      expect(generateEDIFilename(isTestCompanyRow(c)).startsWith("OATEST_")).toBe(usageIndicatorFor(c) === "T");
+      expect(usageIndicatorFor(c)).toBe("P");
+      expect(generateEDIFilename(isTestCompanyRow(c)).startsWith("OATEST_")).toBe(edgeRule.isTestCompanyRow(c));
     }
   });
 

@@ -16,6 +16,7 @@ const NAV = [
   { label: "System Dashboard", href: "/system", icon: LayoutDashboard },
   { label: "Company Console", href: "/creator-console", icon: Settings2 },
   { label: "Ops Playbook", href: "/creator-playbook", icon: BookOpen },
+  { label: "Payer Catalog", href: "/creator-payer-catalog", icon: BookOpen },
   { label: "Crew UI Preview", href: "/crew-preview", icon: Users },
   { label: "Settings", href: "/creator-settings", icon: Settings },
   { label: "Simulation Lab", href: "/simulation-lab", icon: FlaskConical },

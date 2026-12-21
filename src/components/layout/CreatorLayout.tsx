@@ -26,6 +26,7 @@ const creatorNavItems: NavItem[] = [
   { path: "/system", label: "System Dashboard", icon: LayoutDashboard },
   { path: "/creator-console", label: "Company Console", icon: Settings2 },
   { path: "/creator-playbook", label: "Ops Playbook", icon: BookOpen },
+  { path: "/creator-payer-catalog", label: "Payer Catalog", icon: BookOpen },
   { path: "/creator-nemsis-cta", label: "NEMSIS CTA", icon: ShieldCheck },
   { path: "/creator-nemsis-agency", label: "Agency NEMSIS Profile", icon: ShieldCheck },
   { path: "/creator-nemsis-ems", label: "NEMSIS EMS Cases", icon: ShieldCheck },

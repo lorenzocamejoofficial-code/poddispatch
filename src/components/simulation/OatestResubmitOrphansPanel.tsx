@@ -69,7 +69,7 @@ export function OatestResubmitOrphansPanel() {
         <p className="text-[11px] text-muted-foreground">
           Re-queues the four primary claims rejected with RC66 through the standard
           generator → claim_submission_queue → Railway SFTP path. Fresh ISA13 / GS06,
-          OATEST envelope (ISA15=T). Expect <strong>999 = IK5*A AK9*A</strong> and
+          OATEST file name (ISA15=P). Expect <strong>999 = IK5*A AK9*A</strong> and
           <strong> 277CA without RC66</strong>. 4ce04185 will still surface RC55
           (Medicaid pre-enrollment, unrelated).
         </p>

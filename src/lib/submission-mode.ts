@@ -15,7 +15,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export interface SubmissionMode {
-  /** true => OATEST envelope (ISA15=T). false => live production (ISA15=P). */
+  /** true => OATEST file name (test). false => live production. ISA15 is "P" either way. */
   isTest: boolean;
   /** "TEST (OATEST)" / "LIVE" — for UI labeling. */
   label: string;

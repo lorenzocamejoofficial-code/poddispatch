@@ -13,6 +13,8 @@ import { normalizeTransportKey } from "@/lib/pcr-field-requirements";
 import { getMissingPatientRequirements } from "@/lib/pcr-dropdowns";
 import { isValidNpi, NPI_INVALID_MESSAGE } from "@/lib/npi-luhn";
 import { queueClaimsForSubmission } from "@/lib/queue-claims-for-submission";
+import { resolvePayerForClaim } from "@/lib/payer-directory-lookup";
+import { needsEnrollmentWarning } from "@/lib/payer-catalog-core";
 import { evaluatePcsWindow, evaluateRsnatTripCap, evaluateRsnatHistoryEligibility, isRsnatTransport } from "@/lib/claim-readiness";
 import { countRsnatRoundTrips, getRsnatServiceDates } from "@/lib/rsnat-trip-count";
 
@@ -65,7 +67,7 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
           : Promise.resolve({ data: null }),
         supabase
           .from("claim_records" as any)
-          .select("has_emergency_event, emergency_billing_reviewed_at, hcpcs_codes, payer_type, member_id, icd10_codes, pcs_physician_name, pcs_physician_npi, pcs_certification_date, pcs_diagnosis, created_at, is_simulated, company_id")
+          .select("has_emergency_event, emergency_billing_reviewed_at, hcpcs_codes, payer_type, payer_name, catalog_payer_id, member_id, icd10_codes, pcs_physician_name, pcs_physician_npi, pcs_certification_date, pcs_diagnosis, created_at, is_simulated, company_id")
           .eq("trip_id", tripId)
           .maybeSingle(),
         activeCompanyId
@@ -86,6 +88,7 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
       // Resolve payer rules from Compliance & QA (payer_billing_rules) first — single source of truth.
       const claimPayerType = String(claim?.payer_type ?? p?.primary_payer ?? "").toLowerCase().trim();
       const claimPayerName = String((claim as any)?.payer_name ?? "").trim();
+      const claimCatalogPayerId = ((claim as any)?.catalog_payer_id as string | null) ?? null;
       let payerRulesObj: {
         requires_pcs?: boolean | null;
         requires_signature?: boolean | null;
@@ -104,28 +107,22 @@ export function PreSubmitChecklist({ tripId, patientId, open, onOpenChange, onSu
         if (pr) payerRulesObj = pr;
       }
 
-      // EDI enrollment advisory — fuzzy match claim payer to payer_directory,
-      // then look up customer_payer_enrollments. Soft warning only; submission
-      // is never blocked. Pass 4F.
+      // Enrollment advisory: only when the shared payer list marks the
+      // claim's payer as enrollment-required and this company's claim (EDI)
+      // enrollment is not confirmed. Soft warning; submission is never blocked.
       let ediUnenrolledWarning: string | null = null;
-      if (activeCompanyId && (claimPayerType || claimPayerName)) {
-        let pdQuery = supabase
-          .from("payer_directory")
-          .select("id, payer_name")
-          .eq("company_id", activeCompanyId)
-          .limit(1);
-        if (claimPayerType) pdQuery = pdQuery.eq("payer_type", claimPayerType);
-        if (claimPayerName) pdQuery = pdQuery.ilike("payer_name", claimPayerName);
-        const { data: pdMatch } = await pdQuery.maybeSingle();
-        if (pdMatch?.id) {
-          const { data: cpe } = await supabase
+      if (activeCompanyId && (claimPayerType || claimPayerName || claimCatalogPayerId)) {
+        const resolution = await resolvePayerForClaim({
+          catalog_payer_id: claimCatalogPayerId, payer_name: claimPayerName, payer_type: claimPayerType,
+        });
+        if (resolution.ok === true && resolution.enrollment_required) {
+          const { data: cpe, error: cpeErr } = await supabase
             .from("customer_payer_enrollments" as any)
-            .select("edi_enrolled")
+            .select("catalog_payer_id, edi_enrolled")
             .eq("company_id", activeCompanyId)
-            .eq("payer_id", pdMatch.id)
-            .maybeSingle();
-          if (!cpe || (cpe as any).edi_enrolled !== true) {
-            ediUnenrolledWarning = `EDI enrollment with ${pdMatch.payer_name} is not confirmed for this company. Submission will proceed but may be rejected by the clearinghouse. Confirm enrollment status in Billing → Payer Directory.`;
+            .eq("catalog_payer_id", resolution.directory_id);
+          if (!cpeErr && needsEnrollmentWarning({ id: resolution.directory_id, enrollment_required: true }, (cpe as any[]) ?? [])) {
+            ediUnenrolledWarning = `${resolution.payer_name} requires enrollment before claims are accepted, and enrollment is not confirmed for this company yet. Submission will proceed but may be rejected. Enrollment status is shown in Billing → Payer Directory.`;
           }
         }
       }

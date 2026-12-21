@@ -15,6 +15,7 @@ import { ensureCmsChargeMasterForCompany } from "../_shared/seed-charge-master.t
 // same test-vs-live rule and pickup/drop-off address handling as the real
 // 837P download and submit paths, so this runner cannot diverge from them.
 import { isTestCompanyRow, usageIndicatorFor } from "../_shared/submission-mode-rule.ts";
+import { resolvePayerFromCatalog, type CatalogPayerRow } from "../_shared/payer-catalog-core.ts";
 import {
   ambulanceLocationParts, applyTransportAddresses, buildTransportEndpointFields,
   type TransportAddressContext,
@@ -37,57 +38,42 @@ const LORENZO_TEST_COMPANY_ID = "f53311c3-a40e-4b2b-b4c2-5aec852f7789";
  * Resolution order: oa_payer_id → payer_name → payer_type (only if unique).
  * Never falls back to a payer-name string in NM109.
  */
+// Payer lookup: the same shared-catalog rule as the real export
+// (resolvePayerFromCatalog in _shared/payer-catalog-core.ts). The catalog is
+// central and creator-owned; no company holds its own payer IDs.
 async function resolvePayerForClaimEdge(
   admin: ReturnType<typeof createClient>,
-  input: { company_id: string; payer_name?: string | null; payer_type?: string | null; oa_payer_id?: string | null },
+  input: { catalog_payer_id?: string | null; payer_name?: string | null; payer_type?: string | null },
 ): Promise<
   | { ok: true; oa_payer_id: string; payer_name: string; payer_type: string | null; claim_filing_indicator: string; match_strategy: string }
   | { ok: false; reason: string; detail?: string }
 > {
-  const payerName = (input.payer_name ?? "").trim();
-  const payerType = (input.payer_type ?? "").trim().toLowerCase();
-  const oaId = (input.oa_payer_id ?? "").trim();
-  if (!input.company_id) return { ok: false, reason: "missing_inputs", detail: "company_id required" };
-  if (!payerName && !payerType && !oaId) {
-    return { ok: false, reason: "missing_inputs", detail: "payer_name, payer_type, or oa_payer_id required" };
+  const rows: CatalogPayerRow[] = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin.from("payer_catalog")
+      .select("id, payer_name, payer_class, oa_payer_id, claim_filing_indicator, filing_indicator_needs_confirmation, is_class_default, aliases, enrollment_required, is_active")
+      .eq("is_active", true)
+      .not("claim_filing_indicator", "is", null)
+      .order("payer_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, reason: "lookup_failed", detail: "the payer catalog could not be read" };
+    rows.push(...((data ?? []) as unknown as CatalogPayerRow[]));
+    if (!data || data.length < PAGE) break;
   }
-  if (oaId) {
-    const { data } = await admin.from("payer_directory")
-      .select("id, payer_name, payer_type, oa_payer_id, claim_filing_indicator")
-      .eq("company_id", input.company_id).ilike("oa_payer_id", oaId).limit(1).maybeSingle();
-    if (data && (data as any).oa_payer_id) {
-      const r = data as any;
-      if (!r.claim_filing_indicator) return { ok: false, reason: "missing_claim_filing_indicator", detail: r.payer_name };
-      return { ok: true, oa_payer_id: r.oa_payer_id, payer_name: r.payer_name, payer_type: r.payer_type, claim_filing_indicator: r.claim_filing_indicator, match_strategy: "oa_payer_id" };
-    }
+  const r = resolvePayerFromCatalog(rows, input);
+  if (r.ok === true) {
+    return {
+      ok: true,
+      oa_payer_id: String(r.row.oa_payer_id),
+      payer_name: r.row.payer_name,
+      payer_type: r.row.payer_class ?? null,
+      claim_filing_indicator: String(r.row.claim_filing_indicator),
+      match_strategy: r.match_strategy,
+    };
   }
-  if (payerName) {
-    const { data } = await admin.from("payer_directory")
-      .select("id, payer_name, payer_type, oa_payer_id, claim_filing_indicator")
-      .eq("company_id", input.company_id).ilike("payer_name", payerName).limit(1).maybeSingle();
-    if (data) {
-      const r = data as any;
-      if (!r.oa_payer_id) return { ok: false, reason: "directory_row_missing_oa_payer_id", detail: r.payer_name };
-      if (!r.claim_filing_indicator) return { ok: false, reason: "missing_claim_filing_indicator", detail: r.payer_name };
-      return { ok: true, oa_payer_id: r.oa_payer_id, payer_name: r.payer_name, payer_type: r.payer_type, claim_filing_indicator: r.claim_filing_indicator, match_strategy: "payer_name" };
-    }
-  }
-  if (payerType) {
-    const { data } = await admin.from("payer_directory")
-      .select("id, payer_name, payer_type, oa_payer_id, claim_filing_indicator")
-      .eq("company_id", input.company_id).eq("payer_type", payerType).limit(2);
-    const rows = (data ?? []) as any[];
-    if (rows.length === 1) {
-      const r = rows[0];
-      if (!r.oa_payer_id) return { ok: false, reason: "directory_row_missing_oa_payer_id", detail: r.payer_name };
-      if (!r.claim_filing_indicator) return { ok: false, reason: "missing_claim_filing_indicator", detail: r.payer_name };
-      return { ok: true, oa_payer_id: r.oa_payer_id, payer_name: r.payer_name, payer_type: r.payer_type, claim_filing_indicator: r.claim_filing_indicator, match_strategy: "payer_type_unique" };
-    }
-    if (rows.length > 1) {
-      return { ok: false, reason: "ambiguous_payer_type", detail: `multiple rows for payer_type="${payerType}"` };
-    }
-  }
-  return { ok: false, reason: "no_directory_match", detail: `name="${payerName}" type="${payerType}" oa_id="${oaId}"` };
+  return { ok: false, reason: r.reason, detail: r.row?.payer_name };
 }
 
 type ActionBody = {
@@ -200,7 +186,7 @@ function build837P(opts: {
   push("N4", clean(opts.provider.city), opts.provider.state, opts.provider.zip);
   push("REF", "EI", opts.provider.tax_id);
   push("HL", "2", "1", "22", "0");
-  // SBR09 — X12 005010 claim filing indicator from payer_directory. The
+  // SBR09 — X12 005010 claim filing indicator from the shared payer catalog. The
   // simulator NEVER derives this from payer_type; it must arrive pre-resolved.
   push("SBR", "P", "18", "", "", "", "", "", "", opts.payer.filing_indicator);
   push("NM1", "IL", "1", clean(opts.patient.last), clean(opts.patient.first), "", "", "", "MI", opts.patient.member_id);
@@ -639,14 +625,14 @@ Deno.serve(async (req) => {
     const charge = (claim.total_charge as number) ?? 250;
     const filename = `OATEST_${sc.slug.toUpperCase().replace(/-/g, "_")}_${new Date().toISOString().slice(0,10).replace(/-/g,"")}_${Math.floor(Math.random()*1e4)}.837`;
 
-    // Resolve payer via payer_directory BEFORE building the envelope. No
+    // Resolve payer via the shared payer catalog BEFORE building the envelope. No
     // hardcoded "MEDICARE" / "MEDICAID" / "OATEST" payer.id fallbacks — the
     // simulator must look up the real Office Ally payer ID just like the
     // production submit path does. If the scenario's payer_type / payer_name
-    // isn't seeded in the directory, the scenario fails LOUDLY so we can
-    // catch directory gaps before they reach Office Ally.
+    // isn't in the catalog, the scenario fails LOUDLY so we can
+    // catch catalog gaps before they reach Office Ally.
     const payerResolution = await resolvePayerForClaimEdge(admin, {
-      company_id: LORENZO_TEST_COMPANY_ID,
+      catalog_payer_id: ((claim as any).catalog_payer_id as string) ?? null,
       payer_name: (claim.payer_name as string) ?? null,
       payer_type: (sc.payer_type as string) ?? (claim.payer_type as string) ?? null,
     });
@@ -656,7 +642,7 @@ Deno.serve(async (req) => {
         `payer_resolution: ${payerResolution.reason}` +
           (payerResolution.detail ? ` - ${payerResolution.detail}` : "") +
           ` (scenario "${sc.slug}", payer_type="${sc.payer_type}", payer_name="${claim.payer_name ?? ""}"). ` +
-          `Seed payer_directory for company ${LORENZO_TEST_COMPANY_ID} and rerun.`,
+          `Add or complete this payer in the creator Payer Catalog and rerun.`,
       );
     }
     const resolvedPayerName = payerResolution.payer_name;

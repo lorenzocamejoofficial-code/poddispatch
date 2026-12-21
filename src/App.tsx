@@ -78,6 +78,7 @@ const OwnerDashboard = lazyRoute(() => import("./pages/OwnerDashboard"));
 const FleetMap = lazyRoute(() => import("./pages/FleetMap"));
 const SelectCompany = lazyRoute(() => import("./pages/SelectCompany"));
 const CrewInspectionChecklist = lazyRoute(() => import("./components/inspection/CrewInspectionChecklist"));
+const CreatorPayerCatalog = lazyRoute(() => import("./pages/CreatorPayerCatalog"));
 const CreatorPlaybook = lazyRoute(() => import("./pages/CreatorPlaybook"));
 const CreatorNemsisCta = lazyRoute(() => import("./pages/CreatorNemsisCta"));
 const CreatorNemsisDem1 = lazyRoute(() => import("./pages/CreatorNemsisDem1"));
@@ -410,6 +411,7 @@ function AppRoutes() {
           <Route path="/creator-console/:companyId" element={<CreatorCompanyDetail />} />
           <Route path="/creator-settings" element={<CreatorSettings />} />
           <Route path="/creator-playbook" element={<CreatorPlaybook />} />
+          <Route path="/creator-payer-catalog" element={<CreatorPayerCatalog />} />
           <Route path="/creator-nemsis-cta" element={<CreatorNemsisCta />} />
           <Route path="/creator-nemsis-dem1" element={<CreatorNemsisDem1 />} />
           <Route path="/creator-nemsis-agency" element={<CreatorNemsisAgency />} />

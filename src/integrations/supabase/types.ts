@@ -2603,7 +2603,7 @@ export type Database = {
           era_enrolled_at: string | null
           id: string
           notes: string | null
-          payer_id: string
+          payer_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -2619,7 +2619,7 @@ export type Database = {
           era_enrolled_at?: string | null
           id?: string
           notes?: string | null
-          payer_id: string
+          payer_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -2634,7 +2634,7 @@ export type Database = {
           era_enrolled_at?: string | null
           id?: string
           notes?: string | null
-          payer_id?: string
+          payer_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -5120,7 +5120,7 @@ export type Database = {
       }
       payer_directory: {
         Row: {
-          claim_filing_indicator: string
+          claim_filing_indicator: string | null
           claims_address: string | null
           company_id: string
           created_at: string
@@ -5137,7 +5137,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          claim_filing_indicator: string
+          claim_filing_indicator?: string | null
           claims_address?: string | null
           company_id: string
           created_at?: string
@@ -5153,7 +5153,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          claim_filing_indicator?: string
+          claim_filing_indicator?: string | null
           claims_address?: string | null
           company_id?: string
           created_at?: string

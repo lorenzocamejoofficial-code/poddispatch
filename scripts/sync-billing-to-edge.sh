@@ -27,8 +27,8 @@ done
 
 # 837P rules the Simulation Lab OATEST runner shares with the real export
 # paths (dependency-free modules): pickup/drop-off address handling and the
-# test-vs-live company rule. src/lib/oatest-parity.test.ts guards the copies.
-for f in transport-address-core submission-mode-rule; do
+# test-vs-live company rule, and the shared payer-catalog lookup. src/lib/oatest-parity.test.ts guards the copies.
+for f in transport-address-core submission-mode-rule payer-catalog-core; do
   out="supabase/functions/_shared/$f.ts"
   {
     echo "$HEADER"

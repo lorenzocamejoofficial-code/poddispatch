@@ -76,7 +76,7 @@ export async function createDownstreamClaim(
   // Pick the right patient payer slot for the target level
   const patientCols =
     targetLevel === "secondary"
-      ? "id, secondary_payer, secondary_payer_id, secondary_member_id"
+      ? "id, secondary_payer, secondary_payer_id, secondary_member_id, secondary_catalog_payer_id"
       : "id, tertiary_payer, tertiary_payer_id, tertiary_member_id";
   const { data: pat } = await supabase
     .from("patients")
@@ -104,6 +104,9 @@ export async function createDownstreamClaim(
     run_date: p.run_date,
     payer_type: newPayerType,
     payer_name: newPayerName,
+    // The plan chosen on the patient chart for this payer slot (secondary
+    // only); the claim then resolves to that exact shared-list payer.
+    catalog_payer_id: targetLevel === "secondary" ? (patient.secondary_catalog_payer_id ?? null) : null,
     member_id: patient[memberField],
     total_charge: patResp,
     base_charge: nBase,

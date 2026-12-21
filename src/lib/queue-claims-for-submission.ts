@@ -35,7 +35,7 @@ import { logAuditEvent } from "@/lib/audit-logger";
 import { resolvePayerForClaim, type PayerResolution } from "@/lib/payer-directory-lookup";
 import { applyTransportAddresses, buildTransportEndpointFields, loadTransportAddressContext } from "@/lib/claim-transport-address";
 import { isSelfPayClass } from "@/lib/payer-class";
-import { isTestCompanyRow } from "@/lib/submission-mode";
+import { isTestCompanyRow, usageIndicatorFor } from "@/lib/submission-mode";
 
 export interface QueueResult {
   ok: boolean;
@@ -95,8 +95,9 @@ export async function queueClaimsForSubmission(
     phone: "",
   };
   // ── Live vs test is decided SOLELY by company type. ────────────────────
-  // Real company (not sandbox, not creator_test_tenant) => ALWAYS live
-  // (ISA15=P). Sandbox / creator-test company => ALWAYS OATEST (ISA15=T).
+  // Real company (not sandbox, not creator_test_tenant) => ALWAYS live.
+  // Sandbox / creator-test company => ALWAYS the OATEST file name. ISA15 is
+  // "P" for every file: Office Ally reads only the OATEST file name.
   // Neither opts.testMode nor the global vendor test_mode can flip a real
   // company into a test envelope, and no batch content is inspected.
   const isTestCompany = isTestCompanyRow(company);
@@ -108,7 +109,7 @@ export async function queueClaimsForSubmission(
     contact_phone: ((vendor as any)?.contact_phone ?? "").toString(),
     receiver_id: (vendor as any)?.receiver_id ?? "330897513",
     receiver_name: (vendor as any)?.receiver_name ?? "OFFICE ALLY",
-    usage_indicator: testMode ? "T" : "P",
+    usage_indicator: usageIndicatorFor(company),
   };
 
   const setupErrors = [
@@ -162,7 +163,7 @@ export async function queueClaimsForSubmission(
     const [{ data: primaries }, { data: primPays }] = await Promise.all([
       supabase
         .from("claim_records" as any)
-        .select("id, payer_name, payer_type, member_id, patient_id, status, run_date")
+        .select("id, payer_name, payer_type, catalog_payer_id, member_id, patient_id, status, run_date")
         .in("id", primaryClaimIds),
       supabase
         .from("claim_payments" as any)
@@ -222,6 +223,7 @@ export async function queueClaimsForSubmission(
       // throws if it doesn't.
       const primResolution = await resolvePayerForClaim({
         company_id: companyId,
+        catalog_payer_id: prim.catalog_payer_id ?? null,
         payer_name: prim.payer_name,
         payer_type: prim.payer_type,
       });
@@ -230,7 +232,7 @@ export async function queueClaimsForSubmission(
         const detail = primResolution.detail ?? "";
         throw new Error(
           `Secondary claim ${sec.id}: primary payer (${prim.payer_name || prim.payer_type}) ` +
-          `not resolvable in payer_directory, ${reason}` +
+          `could not be resolved, ${reason}` +
           (detail ? ` (${detail})` : "")
         );
       }
@@ -377,6 +379,7 @@ export async function queueClaimsForSubmission(
     // never reaches the generator.
     const payerResolution: PayerResolution = await resolvePayerForClaim({
       company_id: companyId,
+      catalog_payer_id: c.catalog_payer_id ?? null,
       payer_name: c.payer_name,
       payer_type: c.payer_type,
     });
