@@ -1,118 +1,82 @@
-# Central payer catalog for the single Office Ally submitter model
+# One creator-held Office Ally connection
 
-## Does your read match the code?
+Nothing has been changed. Findings are from the code and the live data today.
 
-Yes. Confirmed from the code and live data today:
+## What the existing code does
 
-| What you described | What the code and data show |
+### 1. The connection
+| Piece | What it holds | Who can read / write | Per company? |
+|---|---|---|---|
+| `vendor_clearinghouse_settings` | Submitter ID 421876202, submitter name/contact, receiver 330897513, test-mode flag, two eligibility URLs (both empty) | Creator only. Billing roles get just the envelope fields through a narrow lookup | No, one row. Holds no login |
+| `clearinghouse_settings` | Host, port, username, upload/download folders, configured, active, auto-send, auto-receive, last send/receive, last error | The company's owner (and creator) can read, insert and update | Yes, one row per company, seeded empty at company creation |
+| `clearinghouse_credentials` | The password, stored as plain text (the runbook says "encrypted"; the code stores it as typed) | Creator can read; written only by the save function, which accepts a company owner | Yes |
+| ClearinghouseSettings wizard | Three steps: account, login + test, auto-send/receive | Written for the company owner | Yes, but **no screen renders it any more**; it is dead code |
+
+Live data: exactly one connection row exists, on "Lorenzo Test Company" (host ftp10.officeally.com, username set, one stored password, configured = true, never a successful send or receive stamp, last error set). No other company has a login. So the platform login is currently filed as if it belonged to one tenant.
+
+### 2. Sending
+- There is no `send-claims-officeally` function. Sending is: Billing or Pre-Submit Checklist → shared generator → one row in `claim_submission_queue` (the 837P text, file name, the company, its claim ids) → an outside SFTP worker (Railway) uploads it and marks the row submitted.
+- The app never reads any company's login to send. The worker uses its own stored login (per the runbook and the health check, which already says "single platform account").
+- Each queued file belongs to one company: PodDispatch in the submitter envelope, that company's NPI/Tax ID as billing provider. Many providers under one submitter is therefore already how it works, as one file per company per submit. Live: 27 files uploaded, all test, all from the one test company.
+- `test-officeally-connection` checks a typed username/password against an Office Ally web address, for a company owner. Only the dead wizard calls it.
+
+### 3. Receiving
+- **999 / 277CA:** already single-inbox. The worker posts each file to `ingest-acks-officeally` with a shared secret; files are stored once, creator-only, and routed to a company by the submitted file name → queue row → company; 277CA claim lookups are then limited to that company; anything unmatched or ambiguous is quarantined. Live: 31 files ingested.
+- **835:** per-company. `retrieve-remittance-officeally` loops over company connection rows, signs in to an Office Ally web address with *that company's* username/password, lists files, and files each whole 835 under that company. De-duplication is per company.
+- Safety net that already exists: each payment line's billing NPI is compared with the importing company's NPI; a mismatch or an unmatched claim is quarantined, never posted, and the creator can route it to the right company (which then gets only its own slice of the file). Claim matching order: payer control number → our control number (date + first 8 characters of the claim id) → member ID + date of service.
+- Under one shared account today: every 835 would land under the single company that holds the login, and every other company's payments would sit in quarantine for manual routing. Nothing would mis-post, but nothing would post automatically either.
+- No 835 has ever been received (0 files).
+
+### 4. Auto-send / auto-receive and schedules
+- Both toggles are per-company columns. Nothing reads auto-send. Auto-receive is read only by the "all companies" sweep in the 835 function.
+- No scheduled job calls any Office Ally function (the health check's "scheduled poll" does not exist in the database). The sweep runs only when a creator presses a button.
+- The creator "fetch acknowledgments" button calls the 835 function with a flag that function ignores, so it actually runs the 835 sweep.
+
+### 5. Onboarding and what keys off "configured"
+- The setup wizard no longer has a clearinghouse step; the progress flag is still computed but unused.
+- A new company gets an empty connection row and has no screen to fill it, so it stays "not configured".
+- "Configured" currently decides: the one-click "Submit Claims to Payers" button on Billing (otherwise only the manual 837P export link shows), the "Check payments" button, the remittance activity panel, and the eligibility button on Patients. The eligibility function also requires the company's own login.
+- Failure notices tell the company owner to "check your clearinghouse settings".
+
+## Fits vs contradicts
+| Already fits | Contradicts |
 |---|---|
-| One submitter for everyone | One vendor row: submitter ID 421876202, PODDISPATCH LLC. The envelope is read through a shared lookup. Already correct, not touched by this plan. |
-| Payer setup is per customer | `payer_directory` requires a company on every row, and only that company's billing users can read or write it. The Office Ally payer ID and filing indicator are columns on that per-company row. |
-| Lookup is per customer | `resolvePayerForClaim` filters every step by company (payer ID → name → "only one payer of this type"). A company with no rows always gets `no_directory_match`. The Simulation Lab runner carries its own copy of the same per-company lookup. |
-| Customers are told to set payers up | The "Verify Your Rates" onboarding step tells them to add Office Ally payer IDs; a yellow "Set up your payers before your first claim" notice shows on Billing & Claims and EDI Export; block messages say "Add X to your payer directory (with its Office Ally payer ID…)". |
-| New companies start empty | Nothing seeds a new company. Peachtree had zero rows until the one synthetic Medicare row. Only 5 rows exist in total, all in two sandbox companies. |
-| Enrollment table exists | `customer_payer_enrollments` (ERA / EFT / EDI flags with dates, per company) points at the per-company `payer_directory` row. It has 0 rows. It is editable by the customer's billing users and is used only as a soft warning before submit. |
+| Submitter envelope and vendor row | Per-company connection table, password table and owner write access |
+| Send queue + outside worker with one login | 835 pull signing in per company and filing whole files per company |
+| 999 / 277CA single inbox and routing | Per-company "configured" gating one-click submit, payments, eligibility |
+| NPI check + quarantine + creator routing | Per-company auto toggles; owner-facing "check your settings" messages |
+| Shared 835 parser/matcher for manual and automatic | Platform password stored in a tenant-shaped table in plain text; credential-rotation runbook describes per-tenant logins |
 
-Three more things I found that affect the design:
+## Proposed plan (no code yet)
 
-1. The patient chart stores only a payer class (Medicare, Medicaid, commercial…), never a specific plan. Claims carry the class word as the payer name. Medicare and Medicaid work only through the "exactly one payer of this type" fallback. With two commercial payers in a catalog, a commercial claim cannot pick one. A shared catalog makes this unavoidable: commercial, Medicaid managed care and Medicare Advantage patients need a specific plan chosen on the chart.
-2. The per-company directory also holds things that are legitimately the customer's or are not Office Ally mappings: payer phone, fax, portal, claims address, notes and timely-filing days. Four screens and the task generator read timely-filing days from it.
-3. `payer_directory.claim_filing_indicator` is required in the database, so a customer cannot save a contact-only entry without picking one.
-
-## Proposed structure
-
-```text
-payer_catalog  (NEW, central, creator-owned, no company)
-  payer name, payer class, Office Ally payer ID, claim filing indicator,
-  default-for-class flag, other names it is known by, enrollment-required flag,
-  default timely-filing days, verified date, active flag
-        ^                         ^                        ^
-        |                         |                        |
-patients.primary/secondary   claim_records           customer_payer_enrollments
-  plan picked on chart        catalog payer snapshot   (per company + catalog payer)
-                                                        EDI / ERA / EFT status
-
-payer_directory  (kept, per company)  ->  contact details, notes, timely-filing override only
-```
-
-### 1. Central catalog (`payer_catalog`)
-- One row per payer, shared by all companies. Only creators can add, edit or deactivate. Billing roles in any company can read it.
-- At most one active "default for class" row per payer class. Intended use: Georgia Medicare Part B and Georgia Medicaid fee-for-service, so a plain Medicare or Medicaid patient bills with nothing extra chosen. Commercial has no default.
-- A row is usable only when it has both the payer ID and a filing indicator and is active (same "ready to bill" rule as today, moved to the catalog).
-- New creator screen "Payer Catalog" to maintain it, including which companies are enrolled with each payer.
-
-### 2. Payer lookup (one shared rule)
-New order, no company filter on the mapping itself:
-1. The specific catalog payer saved on the claim (from the plan picked on the patient chart).
-2. Exact, case-insensitive match of the claim's payer name against catalog names and "also known as" names.
-3. The catalog default for the claim's payer class.
-4. Otherwise held, with a message naming what to do: "Choose the insurance plan on the patient chart" (commercial with no plan), or "This payer isn't set up for electronic billing yet. Contact PodDispatch support" (not in the catalog). Never "enter a payer ID".
-
-The pure matching rule moves into an import-free module copied to the server functions by the existing sync script, so the real export, the submit queue, the claim review printout and the Simulation Lab runner all use one copy (same pattern as the address and test/live rules). Secondary claims resolve the primary payer through the same rule.
-
-### 3. Patient chart and claim
-- Add an "Insurance plan" picker beside the payer class, listing catalog payers of that class. Optional when the class has a default; required to bill when it does not (commercial). Same for the secondary payer.
-- The claim-creation trigger copies the chosen catalog payer and its name onto the claim. Existing free-text fields keep working.
-
-### 4. Enrollment stays per company (`customer_payer_enrollments`)
-- Re-point it at the catalog payer (new link column; the old one becomes optional). No data to migrate: the table is empty.
-- Meaning unchanged: this company's EDI / ERA / EFT enrollment status and dates with this payer.
-- Recommended: PodDispatch (creator) sets the status, because enrollment is filed against PodDispatch's Office Ally account; customers see it read-only on their Payer Directory tab ("Enrolled", "Pending", "Not started") with what they need to sign.
-- The pre-submit warning switches to the catalog payer. It stays a warning unless you choose otherwise (decision 3).
-- `companies.medicare_enrolled` already exists as a signup answer; it is left as is and not merged into this table.
-
-### 5. Customer "Payer Directory" tab, repurposed
-- Shows the shared catalog payers (name, class, enrollment status for this company) read-only, plus the customer's own contact details, notes and timely-filing override.
-- The Office Ally payer ID and filing indicator inputs and the "Ready to bill / Not ready" column are removed from the customer form. The old columns stay in the table, unread, for rollback.
-- The filing indicator on the per-company table becomes optional so contact-only entries can be saved.
-
-### 6. Onboarding and notices
-- Remove the "add each payer's Office Ally payer ID…" sentence from the rates step.
-- Remove the "Set up your payers" notice. Replace it with a notice only when something actually needs the customer: a claim whose patient needs a plan chosen, or a payer whose enrollment is pending.
-- Creators get a list of payers that claims asked for but the catalog does not have.
-
-### 7. Existing data
-- The 5 per-company rows hold four distinct mappings (Medicare Georgia 10202/MB, Medicaid Georgia 77034/MC, Amerigroup 26375/MC, Peach State 68069/MC). None is verified against a source. See decision 1.
-- No claim has ever been submitted with a company in production mode from these rows, so nothing sent is affected.
-
-### No-regression guarantee
-- The emitted 837P does not change shape: the payer loop and SBR09 still receive a payer ID, name and filing indicator; only where they are looked up changes.
-- Tests prove the existing golden file is byte-identical when the catalog holds the same values the company row held.
-
-## Build order
-1. Catalog table, access rules, creator screen.
-2. Shared lookup rule + switch all four callers; block wording.
-3. Enrollment re-pointed; pre-submit warning switched.
-4. Patient chart plan picker; claim trigger copies it.
-5. Customer tab, onboarding text and notices.
-6. Purge-list and load-test table lists updated; memory and build notes updated.
-
-## Decisions I need from you
-1. Starting catalog: (a) start empty and you enter verified IDs, or (b) carry the four existing mappings over marked "unverified" so the sandbox companies keep exporting, to be confirmed by you. I recommend (b), with unverified rows usable only by sandbox/test companies.
-2. Should customers see the Office Ally payer ID and filing indicator (read-only)? They print in the customer's own 837P file and Office Ally's payer list is public, so I recommend visible read-only. Alternative: hide them and show names only.
-3. Enrollment: keep it a warning, or hold a claim when the catalog marks the payer "enrollment required" and the company is not enrolled? I recommend warning now, hold later once the requirement per payer is verified.
-4. Who edits enrollment status: creator only (recommended), or the customer's biller too?
-
-## Needs external or billing verification (not code decisions)
-- Every Office Ally payer ID, including the four above, against Office Ally's current payer list in your account.
-- Which payers Office Ally lists as requiring provider enrollment before claims (837) and before remittances (835), and whether that enrollment is filed per provider NPI/Tax ID under PodDispatch's account.
-- Georgia Medicare Part B: whether each provider must file an EDI enrollment naming PodDispatch/Office Ally as submitter with the Medicare contractor before claims are accepted, and which IDs it uses (NPI, PTAN).
-- Georgia Medicaid and its managed care plans: trading-partner or billing-agent authorization per provider, and the correct filing indicator for managed care plans (the existing rows use MC; not verified).
-- Whether Office Ally's aggregator arrangement needs anything in the file beyond the submitter ID to tie a claim to a customer (for example a per-provider registration).
-- Timely-filing days per payer if the catalog is to carry defaults.
+1. **One connection record, creator-only.** Add the non-secret connection status to the vendor row (host, username, last send, last receive, last error, a single pause switch). The password lives only where it is used (the worker, and a backend secret if a function ever needs it). Stop reading the per-company connection and password tables; mark them retired. Remove the stored password row once the worker is confirmed independent of it (deletion, needs your yes).
+2. **Sending.** Keep the queue and worker unchanged. Replace the per-company "configured" check with: platform connection active + company approved + billing identity complete. Every approved company gets the one-click submit button.
+3. **Receiving 835s through the same inbox as acknowledgments.** The worker posts 835 files to the ingest function. Each file is stored once, creator-only, de-duplicated platform-wide. Routing, per payment transaction in the file:
+   ```text
+   payee NPI (else Tax ID) -> exactly one company -> match claim inside that company
+        (payer control no. -> our control no. -> member + date)
+   no / several companies  -> our control no. across companies; exactly one claim
+        whose company NPI agrees -> that company
+   anything else           -> quarantine for creator routing (existing screen)
+   ```
+   Each company receives only its own transactions, with that transaction's own check total, so reconciliation and "sent by PodDispatch" audit stay per company. Posting reuses the existing shared matcher and payment builder; manual upload stays.
+4. **Schedules.** Retire the per-company toggles and the per-company sweep. Sending and receiving run on the worker's own timer; one creator pause switch. Fix the "fetch acknowledgments" button.
+5. **Eligibility.** Switch to the platform login and vendor URL; show the button when the platform has the product set up, not per company.
+6. **Onboarding and tenant screens.** Stop seeding the per-company connection row; drop the unused progress flag from calculations; delete the dead wizard, the owner connection test and the owner password-save function (or make them creator-only); connection failures notify the creator, never the owner. Tenants see only "electronic billing is on" and their submission/payment status.
+7. **Docs and guards.** Rewrite the credential-rotation runbook for one login; tests for routing (right company by NPI, Tax ID fallback, cross-company control-number check, ambiguous → quarantine, no slice ever reaches another company), platform-wide de-duplication, and that no tenant-readable path returns connection details.
 
 ## Technical details
-- New table `public.payer_catalog` with RLS: SELECT for billing roles and creators, all writes `is_system_creator()`; filing-indicator CHECK reusing the current 12-code list; partial unique index on `(payer_class) WHERE is_class_default AND is_active`; unique on lower(payer_name).
-- `customer_payer_enrollments`: add nullable `catalog_payer_id` FK → `payer_catalog`, unique `(company_id, catalog_payer_id)`; `payer_id` made nullable. Policies changed per decision 4.
-- `patients.primary_catalog_payer_id`, `patients.secondary_catalog_payer_id`, `claim_records.catalog_payer_id`: nullable FKs, additive. The existing text `primary_payer_id` / `secondary_payer_id` columns are left alone (the secondary one is a free-text form field and a Simulation Lab marker).
-- `payer_directory`: `claim_filing_indicator` made nullable; `oa_payer_id` / `claim_filing_indicator` no longer read. Rollback: restore NOT NULL and the old lookup; no data dropped.
-- New `src/lib/payer-catalog-core.ts` (pure, import-free: matching order, ready rule, block reasons) synced to `supabase/functions/_shared` by `scripts/sync-billing-to-edge.sh`; `payer-directory-lookup.ts` becomes a thin loader over it; `oatest-run` drops its inline resolver. Parity test like `oatest-parity.test.ts`.
-- Callers updated: `EDIExport.tsx` (both paths), `queue-claims-for-submission.ts`, `claim-review-pdf.ts`, `claim-readiness.ts` wording, `PreSubmitChecklist.tsx`, `PayerDirectoryTab.tsx`, `PayerSetupNotice.tsx`, `OnboardingWizard.tsx`, `Patients.tsx`.
-- Claim trigger: new migration version that also writes `catalog_payer_id` and the catalog payer name; no promotion logic added.
-- Tests: lookup order (saved payer, name, alias, class default, ambiguous/none), unusable/unverified rows, tenant-safe wording, golden-file byte identity, parity of the server copy, enrollment warning, purge-list coverage.
-- Timely-filing readers (work queue, denial recovery, pre-submit checklist, task generator) keep reading the per-company table in this change.
-- NEMSIS path untouched. ISA15 untouched.
+- New columns on `vendor_clearinghouse_settings`; `clearinghouse_settings` / `clearinghouse_credentials` commented DEPRECATED, owner policies removed, no drops.
+- New creator-only inbound 835 table mirroring `clearinghouse_ack_files`; `remittance_files` keeps per-company rows that reference it.
+- `ingest-acks-officeally` gains an 835 branch (same shared secret, Zod-validated body) using the generated `_shared` parser/matcher/poster; `retrieve-remittance-officeally` reduced to a creator "reprocess" entry or removed.
+- Routing core as a pure module in `src/lib`, synced to `_shared` by `scripts/sync-billing-to-edge.sh`, parity-tested like the existing remittance modules.
+- `get_vendor_submitter_envelope` returns a "submission enabled" flag for the Billing button.
+- Company NPI is unique today (no duplicates found); routing treats a duplicate as ambiguous rather than adding a constraint.
+- One defect to fix inside the routing work: the 835 parser reads the provider NPI from an NM1*85 segment. As I understand the 835 format the payee is carried in N1*PE (NPI or Tax ID), so with real files the NPI may come back empty and the current check would be skipped. To be confirmed against a real Office Ally 835 before changing the parser.
 
-## Optional ideas
-- Timely-filing fallback to the catalog default when a company has no override.
-- Coverage-check results (which already carry a payer ID) suggesting the plan on the patient chart.
+## What I cannot determine from the code (for Office Ally or your biller)
+1. **The SFTP worker is not in this project.** Which login it uses, whether it already downloads 835s (it clearly delivers 999s), which folders it reads, and how often it runs.
+2. **Whether Office Ally's web addresses the code calls exist for your account** (remittance file list, credential check, real-time eligibility). None has ever returned data here; your guide describes SFTP.
+3. **How 835s arrive on an aggregator account:** file naming, one file per payer/check or combined, and whether the payee in each transaction is the provider's NPI or Tax ID. A sample file answers all three.
+4. **Whether each provider NPI/Tax ID must be registered with Office Ally under your account before its first claim**, separate from payer enrollment. If yes, a creator-set "cleared to submit" switch per company belongs in step 2.
+5. **Whether real-time eligibility is purchased** and its address.
