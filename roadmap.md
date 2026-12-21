@@ -27,3 +27,11 @@
 - [ ] Signed-in walkthrough of the new payer form and a fresh 837P download not done (MFA)
 - [ ] Address hold shows at export/submit, not yet on the Billing board claim card (needs owner go-ahead)
 - Waiting on: verified Office Ally payer IDs (Lorenzo); decision whether test companies should send ISA15=P per Office Ally's guide
+
+# Central payer catalog (approved 2026-12-21, plan in .lovable/plan.md)
+- [ ] Catalog table + verified seed (5 GA payers) + creator screen + Office Ally payer-list importer
+- [ ] Shared lookup rule (browser + server copy), all callers switched, block wording
+- [ ] Enrollment re-pointed at catalog, creator-edited, warning only when enrollment required
+- [ ] Patient chart plan picker; claim copies the chosen plan
+- [ ] Customer Payer Directory tab, onboarding text, notices
+- [ ] ISA15 = P for all files (OATEST file name is the only test signal)

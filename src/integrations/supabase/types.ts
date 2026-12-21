@@ -744,6 +744,7 @@ export type Database = {
           auth_number: string | null
           base_charge: number | null
           blocked_reason: string | null
+          catalog_payer_id: string | null
           chief_complaint: string | null
           claim_build_date: string | null
           clearinghouse_id: string | null
@@ -851,6 +852,7 @@ export type Database = {
           auth_number?: string | null
           base_charge?: number | null
           blocked_reason?: string | null
+          catalog_payer_id?: string | null
           chief_complaint?: string | null
           claim_build_date?: string | null
           clearinghouse_id?: string | null
@@ -957,6 +959,7 @@ export type Database = {
           auth_number?: string | null
           base_charge?: number | null
           blocked_reason?: string | null
+          catalog_payer_id?: string | null
           chief_complaint?: string | null
           claim_build_date?: string | null
           clearinghouse_id?: string | null
@@ -1055,6 +1058,13 @@ export type Database = {
           write_off_amount?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "claim_records_catalog_payer_id_fkey"
+            columns: ["catalog_payer_id"]
+            isOneToOne: false
+            referencedRelation: "payer_catalog"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "claim_records_company_id_fkey"
             columns: ["company_id"]
@@ -2582,6 +2592,7 @@ export type Database = {
       }
       customer_payer_enrollments: {
         Row: {
+          catalog_payer_id: string | null
           company_id: string
           created_at: string
           edi_enrolled: boolean
@@ -2597,6 +2608,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          catalog_payer_id?: string | null
           company_id: string
           created_at?: string
           edi_enrolled?: boolean
@@ -2611,6 +2623,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          catalog_payer_id?: string | null
           company_id?: string
           created_at?: string
           edi_enrolled?: boolean
@@ -2625,6 +2638,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "customer_payer_enrollments_catalog_payer_id_fkey"
+            columns: ["catalog_payer_id"]
+            isOneToOne: false
+            referencedRelation: "payer_catalog"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "customer_payer_enrollments_company_id_fkey"
             columns: ["company_id"]
@@ -4733,6 +4753,7 @@ export type Database = {
           pertinent_history: Json | null
           phone: string | null
           pickup_address: string | null
+          primary_catalog_payer_id: string | null
           primary_group_number: string | null
           primary_payer: string | null
           primary_payer_id: string | null
@@ -4746,6 +4767,7 @@ export type Database = {
           recurrence_start_date: string | null
           run_duration_minutes: number | null
           schedule_days: Database["public"]["Enums"]["schedule_days"] | null
+          secondary_catalog_payer_id: string | null
           secondary_group_number: string | null
           secondary_member_id: string | null
           secondary_payer: string | null
@@ -4827,6 +4849,7 @@ export type Database = {
           pertinent_history?: Json | null
           phone?: string | null
           pickup_address?: string | null
+          primary_catalog_payer_id?: string | null
           primary_group_number?: string | null
           primary_payer?: string | null
           primary_payer_id?: string | null
@@ -4840,6 +4863,7 @@ export type Database = {
           recurrence_start_date?: string | null
           run_duration_minutes?: number | null
           schedule_days?: Database["public"]["Enums"]["schedule_days"] | null
+          secondary_catalog_payer_id?: string | null
           secondary_group_number?: string | null
           secondary_member_id?: string | null
           secondary_payer?: string | null
@@ -4920,6 +4944,7 @@ export type Database = {
           pertinent_history?: Json | null
           phone?: string | null
           pickup_address?: string | null
+          primary_catalog_payer_id?: string | null
           primary_group_number?: string | null
           primary_payer?: string | null
           primary_payer_id?: string | null
@@ -4933,6 +4958,7 @@ export type Database = {
           recurrence_start_date?: string | null
           run_duration_minutes?: number | null
           schedule_days?: Database["public"]["Enums"]["schedule_days"] | null
+          secondary_catalog_payer_id?: string | null
           secondary_group_number?: string | null
           secondary_member_id?: string | null
           secondary_payer?: string | null
@@ -4971,6 +4997,20 @@ export type Database = {
             columns: ["facility_id"]
             isOneToOne: false
             referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patients_primary_catalog_payer_id_fkey"
+            columns: ["primary_catalog_payer_id"]
+            isOneToOne: false
+            referencedRelation: "payer_catalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patients_secondary_catalog_payer_id_fkey"
+            columns: ["secondary_catalog_payer_id"]
+            isOneToOne: false
+            referencedRelation: "payer_catalog"
             referencedColumns: ["id"]
           },
         ]
@@ -5022,6 +5062,61 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payer_catalog: {
+        Row: {
+          aliases: string[]
+          claim_filing_indicator: string | null
+          created_at: string
+          enrollment_required: boolean
+          filing_indicator_needs_confirmation: boolean
+          id: string
+          is_active: boolean
+          is_class_default: boolean
+          oa_payer_id: string
+          payer_class: string | null
+          payer_name: string
+          source: string
+          timely_filing_days: number | null
+          updated_at: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          claim_filing_indicator?: string | null
+          created_at?: string
+          enrollment_required?: boolean
+          filing_indicator_needs_confirmation?: boolean
+          id?: string
+          is_active?: boolean
+          is_class_default?: boolean
+          oa_payer_id: string
+          payer_class?: string | null
+          payer_name: string
+          source?: string
+          timely_filing_days?: number | null
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          aliases?: string[]
+          claim_filing_indicator?: string | null
+          created_at?: string
+          enrollment_required?: boolean
+          filing_indicator_needs_confirmation?: boolean
+          id?: string
+          is_active?: boolean
+          is_class_default?: boolean
+          oa_payer_id?: string
+          payer_class?: string | null
+          payer_name?: string
+          source?: string
+          timely_filing_days?: number | null
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: []
       }
       payer_directory: {
         Row: {
@@ -8196,6 +8291,7 @@ export type Database = {
         }
         Returns: number
       }
+      import_payer_catalog: { Args: { p_rows: Json }; Returns: Json }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_billing: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_company_owner_or_creator: {
