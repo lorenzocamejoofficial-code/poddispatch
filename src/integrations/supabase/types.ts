@@ -1330,6 +1330,55 @@ export type Database = {
           },
         ]
       }
+      clearinghouse_remittance_inbox: {
+        Row: {
+          content_sha256: string
+          created_at: string
+          filename: string
+          id: string
+          parse_error: string | null
+          posted_claims: number
+          processed_at: string | null
+          quarantined_claims: number
+          raw_content: string
+          received_at: string
+          routed_count: number
+          summary: NonNullable<Json>
+          transaction_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          content_sha256: string
+          created_at?: string
+          filename: string
+          id?: string
+          parse_error?: string | null
+          posted_claims?: number
+          processed_at?: string | null
+          quarantined_claims?: number
+          raw_content: string
+          received_at?: string
+          routed_count?: number
+          summary?: NonNullable<Json>
+          transaction_count?: number
+        }
+        Update: {
+          content_sha256?: string
+          created_at?: string
+          filename?: string
+          id?: string
+          parse_error?: string | null
+          posted_claims?: number
+          processed_at?: string | null
+          quarantined_claims?: number
+          raw_content?: string
+          received_at?: string
+          routed_count?: number
+          summary?: NonNullable<Json>
+          transaction_count?: number
+        }
+        Relationships: []
+      }
       clearinghouse_settings: {
         Row: {
           auto_receive_enabled: boolean
@@ -5570,6 +5619,8 @@ export type Database = {
           id: string
           imported_at: string
           imported_by: string | null
+          inbound_file_id: string | null
+          inbound_transaction_index: number | null
           is_simulated: boolean
           payer_name: string | null
           payment_date: string | null
@@ -5591,6 +5642,8 @@ export type Database = {
           id?: string
           imported_at?: string
           imported_by?: string | null
+          inbound_file_id?: string | null
+          inbound_transaction_index?: number | null
           is_simulated?: boolean
           payer_name?: string | null
           payment_date?: string | null
@@ -5611,6 +5664,8 @@ export type Database = {
           id?: string
           imported_at?: string
           imported_by?: string | null
+          inbound_file_id?: string | null
+          inbound_transaction_index?: number | null
           is_simulated?: boolean
           payer_name?: string | null
           payment_date?: string | null
@@ -5627,6 +5682,13 @@ export type Database = {
             referencedRelation: "companies"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "remittance_files_inbound_file_id_fkey"
+            columns: ["inbound_file_id"]
+            isOneToOne: false
+            referencedRelation: "clearinghouse_remittance_inbox"
+            referencedColumns: ["id"]
+          },
         ]
       }
       remittance_quarantine: {
@@ -5639,6 +5701,8 @@ export type Database = {
           file_type: string
           id: string
           importing_company_id: string | null
+          inbound_file_id: string | null
+          inbound_transaction_index: number | null
           matched_company_id: string | null
           paid_amount: number | null
           patient_control_number: string | null
@@ -5664,6 +5728,8 @@ export type Database = {
           file_type?: string
           id?: string
           importing_company_id?: string | null
+          inbound_file_id?: string | null
+          inbound_transaction_index?: number | null
           matched_company_id?: string | null
           paid_amount?: number | null
           patient_control_number?: string | null
@@ -5688,6 +5754,8 @@ export type Database = {
           file_type?: string
           id?: string
           importing_company_id?: string | null
+          inbound_file_id?: string | null
+          inbound_transaction_index?: number | null
           matched_company_id?: string | null
           paid_amount?: number | null
           patient_control_number?: string | null
@@ -5709,6 +5777,13 @@ export type Database = {
             columns: ["importing_company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remittance_quarantine_inbound_file_id_fkey"
+            columns: ["inbound_file_id"]
+            isOneToOne: false
+            referencedRelation: "clearinghouse_remittance_inbox"
             referencedColumns: ["id"]
           },
           {
@@ -7931,6 +8006,7 @@ export type Database = {
       }
       vendor_clearinghouse_settings: {
         Row: {
+          connection_active: boolean
           contact_email: string | null
           contact_name: string | null
           contact_phone: string | null
@@ -7938,9 +8014,13 @@ export type Database = {
           eligibility_rest_url_prod: string | null
           eligibility_rest_url_test: string | null
           id: string
+          last_error: string | null
+          last_receive_at: string | null
           notes: string | null
           receiver_id: string
           receiver_name: string
+          sftp_host: string | null
+          sftp_username: string | null
           submitter_id: string
           submitter_name: string
           test_mode: boolean
@@ -7948,6 +8028,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          connection_active?: boolean
           contact_email?: string | null
           contact_name?: string | null
           contact_phone?: string | null
@@ -7955,15 +8036,20 @@ export type Database = {
           eligibility_rest_url_prod?: string | null
           eligibility_rest_url_test?: string | null
           id?: string
+          last_error?: string | null
+          last_receive_at?: string | null
           notes?: string | null
           receiver_id?: string
           receiver_name?: string
+          sftp_host?: string | null
+          sftp_username?: string | null
           submitter_id: string
           submitter_name: string
           test_mode?: boolean
           updated_at?: string
         }
         Update: {
+          connection_active?: boolean
           contact_email?: string | null
           contact_name?: string | null
           contact_phone?: string | null
@@ -7971,9 +8057,13 @@ export type Database = {
           eligibility_rest_url_prod?: string | null
           eligibility_rest_url_test?: string | null
           id?: string
+          last_error?: string | null
+          last_receive_at?: string | null
           notes?: string | null
           receiver_id?: string
           receiver_name?: string
+          sftp_host?: string | null
+          sftp_username?: string | null
           submitter_id?: string
           submitter_name?: string
           test_mode?: boolean
@@ -8119,6 +8209,8 @@ export type Database = {
           file_type: string
           id: string
           importing_company_id: string | null
+          inbound_file_id: string | null
+          inbound_transaction_index: number | null
           matched_company_id: string | null
           paid_amount: number | null
           patient_control_number: string | null
@@ -8231,6 +8323,10 @@ export type Database = {
           }
       dismiss_claim_creation_failure: {
         Args: { p_failure_id: string }
+        Returns: Json
+      }
+      electronic_billing_status: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       enter_creator_simulation: {

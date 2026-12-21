@@ -36,3 +36,11 @@
 - [x] ISA15 = P for all files (OATEST file name is the only test signal)
 - [ ] Signed-in walkthrough of the Payer Catalog screen, importer and plan picker not done (MFA)
 - Waiting on: Office Ally payer-list file (to check the importer against its real columns); biller confirmation of MC for the three Medicaid managed-care plans; commercial payers + their filing indicators
+
+# Single creator-held Office Ally connection (approved 2026-12-21, plan in .lovable/plan.md)
+- [ ] 835 parser payee read corrected to 5010 (N1*PE) + synthetic fixtures
+- [ ] Single-inbox 835 routing (store once, split per transaction, NPI then Tax ID, quarantine) via the ack ingest path
+- [ ] Connection status on the vendor row; per-company connection/password tables retired; owner write access removed; plaintext password removed
+- [ ] Gating: platform connection active + company approved for Submit / Check Payments / eligibility
+- [ ] Dead wizard + owner connection test + owner credential save removed; failures notify creator
+- [ ] "Fetch acknowledgments" button fixed; runbook rewritten
