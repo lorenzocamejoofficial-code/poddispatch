@@ -48,7 +48,9 @@ const TYPE_COLORS: Record<string, string> = {
 export default function FacilitiesPage() {
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  // `?q=` pre-fills the search so a billing "Open facility" link lands on the
+  // facility that needs its address completed (facility names only, no PHI).
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Facility | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Facility | null>(null);

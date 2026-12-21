@@ -7891,6 +7891,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      address_city_state: {
+        Args: { _addr: string }
+        Returns: {
+          city: string
+          state: string
+        }[]
+      }
       apply_billing_override: {
         Args: { p_reason: string; p_trip_id: string }
         Returns: Json

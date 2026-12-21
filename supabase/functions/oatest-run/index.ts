@@ -11,6 +11,14 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ensureCmsChargeMasterForCompany } from "../_shared/seed-charge-master.ts";
+// Generated copies of src/lib modules (scripts/sync-billing-to-edge.sh): the
+// same test-vs-live rule and pickup/drop-off address handling as the real
+// 837P download and submit paths, so this runner cannot diverge from them.
+import { isTestCompanyRow, usageIndicatorFor } from "../_shared/submission-mode-rule.ts";
+import {
+  ambulanceLocationParts, applyTransportAddresses, buildTransportEndpointFields,
+  type TransportAddressContext,
+} from "../_shared/transport-address-core.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -157,7 +165,8 @@ function clean(v: any): string { return s(v).replace(/[^A-Za-z0-9 ]/g, "").toUpp
 
 function build837P(opts: {
   filename: string;
-  testMode: boolean;
+  /** ISA15, from usageIndicatorFor(company) — the shared company-type rule. */
+  usage: "T" | "P";
   provider: { name: string; npi: string; tax_id: string; addr: string; city: string; state: string; zip: string };
   submitter: { name: string; id: string; contact: string; phone: string };
   receiver: { name: string; id: string };
@@ -166,15 +175,15 @@ function build837P(opts: {
   claim: {
     control: string; charge: number; hcpcs: string; modifiers: string[];
     icd10: string[]; service_date: string; loaded_miles: number;
-    origin: { type: string; addr: string; city: string; state: string; zip: string };
-    destination: { type: string; addr: string; city: string; state: string; zip: string };
+    origin: { type: string; name: string; addr: string; city: string; state: string; zip: string };
+    destination: { type: string; name: string; addr: string; city: string; state: string; zip: string };
     medical_necessity: string;
   };
 }): string {
   const now = new Date();
   const isaDate = ediDate(now).slice(2);
   const ctlNum = String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
-  const usage = opts.testMode ? "T" : "P";
+  const usage = opts.usage;
   const seg: string[] = [];
   const push = (...parts: string[]) => seg.push(parts.join("*"));
   push("ISA", "00", "          ", "00", "          ", "ZZ", opts.submitter.id.padEnd(15), "ZZ", opts.receiver.id.padEnd(15),
@@ -204,11 +213,13 @@ function build837P(opts: {
     const codes = opts.claim.icd10.slice(0, 12).map((c, i) => `${i === 0 ? "ABK" : "ABF"}:${clean(c).replace(".", "")}`).join("*");
     push("HI", codes);
   }
-  // Origin / destination addresses
-  push("NM1", "PW", "2", clean("Pickup"), "", "", "", "", "");
+  // Origin / destination addresses (Loops 2310E / 2310F): the name, street,
+  // city, state and ZIP come from the shared ambulanceLocationParts, already
+  // facility-resolved and checked complete by the caller.
+  push("NM1", "PW", "2", clean(opts.claim.origin.name), "", "", "", "", "");
   push("N3", clean(opts.claim.origin.addr));
   push("N4", clean(opts.claim.origin.city), opts.claim.origin.state, opts.claim.origin.zip);
-  push("NM1", "45", "2", clean("Dropoff"), "", "", "", "", "");
+  push("NM1", "45", "2", clean(opts.claim.destination.name), "", "", "", "", "");
   push("N3", clean(opts.claim.destination.addr));
   push("N4", clean(opts.claim.destination.city), opts.claim.destination.state, opts.claim.destination.zip);
 
@@ -599,9 +610,18 @@ Deno.serve(async (req) => {
 
     const [{ data: claim }, { data: company }] = await Promise.all([
       admin.from("claim_records").select("*").eq("id", run.claim_id).maybeSingle(),
-      admin.from("companies").select("name, npi_number, ein_number, address_street, address_city, address_state, address_zip").eq("id", LORENZO_TEST_COMPANY_ID).maybeSingle(),
+      admin.from("companies").select("name, npi_number, ein_number, address_street, address_city, address_state, address_zip, state_of_operation, is_sandbox, creator_test_tenant").eq("id", LORENZO_TEST_COMPANY_ID).maybeSingle(),
     ]);
     if (!claim) return await recordSubmitFailure("generator", "claim not found");
+    // Test vs live: the same company-type rule as the real download and submit
+    // paths. This runner only ever sends test files, so a company that the
+    // rule classes as live is refused instead of being sent as production.
+    if (!isTestCompanyRow(company)) {
+      return await recordSubmitFailure(
+        "generator",
+        "OATEST scenarios run only in a sandbox or test company. This company is set up as a live company, so no file was built.",
+      );
+    }
     const providerNpi = s(company?.npi_number).replace(/\D/g, "");
     const providerTaxId = s(company?.ein_number).replace(/\D/g, "");
     if (providerNpi.length !== 10 || !isLuhnValidNpi(providerNpi) || providerTaxId.length < 9) {
@@ -643,8 +663,59 @@ Deno.serve(async (req) => {
     const resolvedPayerId = payerResolution.oa_payer_id;
     const resolvedFilingIndicator = payerResolution.claim_filing_indicator;
 
+    // Pickup / drop-off: same starting fields, facility resolution and
+    // completeness rule as the real export. No placeholder street, city or
+    // ZIP — an incomplete address fails the run with what is missing.
+    const [{ data: facRows, error: facErr }, { data: tripRow }] = await Promise.all([
+      admin.from("facilities").select("id, name, address").eq("company_id", LORENZO_TEST_COMPANY_ID),
+      claim.trip_id
+        ? admin.from("trip_records")
+            .select("id, pickup_location, destination_location, leg:scheduling_legs!trip_records_leg_id_fkey(pickup_facility_id, destination_facility_id)")
+            .eq("id", claim.trip_id).eq("company_id", LORENZO_TEST_COMPANY_ID).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    if (facErr) return await recordSubmitFailure("generator", "Could not load the company's facilities to resolve the pickup and drop-off addresses.");
+    const trip: any = tripRow ?? null;
+    const addressCtx: TransportAddressContext = {
+      facilities: (facRows ?? []) as any[],
+      legFacilityByTrip: trip ? {
+        [trip.id]: {
+          pickup_facility_id: trip.leg?.pickup_facility_id ?? null,
+          destination_facility_id: trip.leg?.destination_facility_id ?? null,
+        },
+      } : {},
+      ok: true,
+    };
+    const facilityAddressByName: Record<string, string> = {};
+    for (const f of addressCtx.facilities) if (f.address) facilityAddressByName[f.name] = f.address;
+    const endpoints = applyTransportAddresses(
+      {
+        ...buildTransportEndpointFields(claim as any, trip, {
+          facilityAddressByName,
+          providerState: company?.address_state ?? company?.state_of_operation ?? "",
+          fallbackPickupAddress: (patient as any).pickup_address ?? null,
+        }),
+        origin_type: (claim.origin_type as string) ?? null,
+        destination_type: (claim.destination_type as string) ?? null,
+      },
+      trip,
+      addressCtx,
+    );
+    const originParts = ambulanceLocationParts(endpoints, "origin");
+    const destParts = ambulanceLocationParts(endpoints, "destination");
+    if (!originParts.complete || !destParts.complete) {
+      const what = [
+        !originParts.complete ? `pickup address is incomplete (missing ${originParts.missing.join(", ")})` : "",
+        !destParts.complete ? `drop-off address is incomplete (missing ${destParts.missing.join(", ")})` : "",
+      ].filter(Boolean).join("; ");
+      return await recordSubmitFailure(
+        "generator",
+        `No file was built: ${what}. Loops 2310E/2310F need street, city, state and ZIP; complete the facility's address or the trip's address and rerun.`,
+      );
+    }
+
     const edi = build837P({
-      filename, testMode: true,
+      filename, usage: usageIndicatorFor(company),
       provider: {
         name: company?.name ?? "LORENZO TEST",
         npi: providerNpi,
@@ -682,8 +753,8 @@ Deno.serve(async (req) => {
         icd10: claim.icd10_codes ?? ["R53.1"],
         service_date: claim.run_date as string,
         loaded_miles: (claim.mileage_charge ? Math.round((claim.mileage_charge as number) / 7) : 0),
-        origin: { type: claim.origin_type ?? "residence", addr: claim.origin_address ?? "100 ORIGIN ST", city: "ATLANTA", state: "GA", zip: (claim.origin_zip ?? "30301").slice(0,5) },
-        destination: { type: claim.destination_type ?? "dialysis", addr: claim.destination_address ?? "200 DEST AVE", city: "ATLANTA", state: "GA", zip: (claim.destination_zip ?? "30302").slice(0,5) },
+        origin: { type: claim.origin_type ?? "residence", name: originParts.facilityName, addr: originParts.street, city: originParts.city, state: originParts.state.toUpperCase(), zip: String(originParts.zip).slice(0, 5) },
+        destination: { type: claim.destination_type ?? "dialysis", name: destParts.facilityName, addr: destParts.street, city: destParts.city, state: destParts.state.toUpperCase(), zip: String(destParts.zip).slice(0, 5) },
         medical_necessity: "Bed-confined; requires stretcher",
       },
     });
@@ -694,7 +765,7 @@ Deno.serve(async (req) => {
         company_id: LORENZO_TEST_COMPANY_ID,
         filename, edi_content: edi, claim_ids: [claim.id],
         byte_size: new Blob([edi]).size,
-        is_test_submission: true,
+        is_test_submission: isTestCompanyRow(company),
         oatest_run_id: runId,
         oatest_scenario_id: sc.id,
         generated_by: userId,
@@ -706,7 +777,7 @@ Deno.serve(async (req) => {
       .from("claim_submission_queue").insert({
         company_id: LORENZO_TEST_COMPANY_ID,
         claim_ids: [claim.id], filename, edi_content: edi,
-        is_test: true, status: "pending",
+        is_test: isTestCompanyRow(company), status: "pending",
         oatest_run_id: runId,
       }).select("id").single();
     if (qErr) return await recordSubmitFailure("submission", `queue insert failed: ${qErr.message}`);

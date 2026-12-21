@@ -25,4 +25,17 @@ for f in edi-835-parser denial-code-translations payer-compliance remittance-mat
   sed -i -E 's#(from "\.{1,2}/[^"]+)"#\1.ts"#g' "$out"
 done
 
-echo "Billing/835 libs synced to supabase/functions/_shared/"
+# 837P rules the Simulation Lab OATEST runner shares with the real export
+# paths (dependency-free modules): pickup/drop-off address handling and the
+# test-vs-live company rule. src/lib/oatest-parity.test.ts guards the copies.
+for f in transport-address-core submission-mode-rule; do
+  out="supabase/functions/_shared/$f.ts"
+  {
+    echo "$HEADER"
+    printf "$HEADER2\n" "$f.ts"
+    cat "src/lib/$f.ts"
+  } > "$out"
+  sed -i -E 's#(from "\.{1,2}/[^"]+)"#\1.ts"#g' "$out"
+done
+
+echo "Billing/835 + shared 837P rule libs synced to supabase/functions/_shared/"

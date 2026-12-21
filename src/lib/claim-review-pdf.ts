@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolvePayerForClaim, type PayerResolution } from "@/lib/payer-directory-lookup";
 import { ICD10_DESCRIPTIONS } from "@/lib/icd10-codes";
 import { locationTypeCode } from "@/lib/ambulance-modifier";
+import { ambulanceLocationParts } from "@/lib/transport-address-core";
 
 /**
  * Claim Review PDF — biller-facing claim summary
@@ -374,10 +375,19 @@ async function loadClaimEnvelope(claimId: string): Promise<ResolvedClaim> {
     return `${datePart}-${idPart}`;
   })();
 
-  const originAddr = [c.origin_address, c.origin_city, c.origin_state, c.origin_zip]
-    .filter(Boolean).join(", ") || t.pickup_location || null;
-  const destAddr = [c.destination_address, c.destination_city, c.destination_state, c.destination_zip]
-    .filter(Boolean).join(", ") || t.destination_location || null;
+  // The claim stores the full one-line address plus separate city / state /
+  // ZIP fields; print each part once (same parts the 837P uses) instead of
+  // joining all of them, which repeated the city, state and ZIP.
+  const oneLine = (end: "origin" | "destination") => {
+    const p = ambulanceLocationParts(c, end);
+    return p.complete ? `${p.street}, ${p.city}, ${p.state} ${p.zip}` : null;
+  };
+  const originAddr = oneLine("origin")
+    || [c.origin_address, c.origin_city, c.origin_state, c.origin_zip].filter(Boolean).join(", ")
+    || t.pickup_location || null;
+  const destAddr = oneLine("destination")
+    || [c.destination_address, c.destination_city, c.destination_state, c.destination_zip].filter(Boolean).join(", ")
+    || t.destination_location || null;
 
   return {
     claimRef,

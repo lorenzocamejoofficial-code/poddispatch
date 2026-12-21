@@ -14,107 +14,75 @@
  * Facility rows are always company-scoped by the caller/loader.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { ambulanceLocationParts, parseAddressString, type ClaimForEDI } from "./edi-837p-generator";
 
-export interface FacilityAddressRow {
-  id?: string | null;
-  name: string;
-  address: string | null;
-}
+export {
+  applyTransportAddresses, buildTransportEndpointFields, EMPTY_TRANSPORT_ADDRESS_CONTEXT,
+  type FacilityAddressRow, type TransportAddressContext, type EndpointSource,
+} from "./transport-address-core";
+import {
+  applyTransportAddresses, buildTransportEndpointFields, EMPTY_TRANSPORT_ADDRESS_CONTEXT,
+  type FacilityAddressRow, type TransportAddressContext, type TransportEndpointClaim,
+} from "./transport-address-core";
 
-export interface TransportAddressContext {
-  facilities: FacilityAddressRow[];
-  /** trip id → facility ids linked on the run (either may be null). */
-  legFacilityByTrip: Record<string, { pickup_facility_id: string | null; destination_facility_id: string | null }>;
-}
+const FAILED_CONTEXT: TransportAddressContext = { facilities: [], legFacilityByTrip: {}, ok: false };
 
-export const EMPTY_TRANSPORT_ADDRESS_CONTEXT: TransportAddressContext = { facilities: [], legFacilityByTrip: {} };
-
-export type EndpointSource = "claim" | "facility_id" | "facility_name" | "incomplete";
-
-const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
-
-function completeFacilityAddress(f: FacilityAddressRow | null | undefined) {
-  if (!f?.address) return null;
-  const p = parseAddressString(f.address);
-  if (!p.street || !p.city || !p.state || !/^\d{5}(?:-?\d{4})?$/.test(p.zip)) return null;
-  return p;
-}
-
-function findByName(facilities: FacilityAddressRow[], ...texts: Array<string | null | undefined>) {
-  for (const t of texts) {
-    const key = norm(t);
-    if (!key) continue;
-    const hit = facilities.find((f) => norm(f.name) === key);
-    if (hit) return hit;
-  }
-  return null;
-}
+/** The resolved pickup / drop-off fields the Billing board checks on a card. */
+export type TransportAddressCheck = Pick<TransportEndpointClaim,
+  "origin_address" | "origin_city" | "origin_state" | "origin_zip" | "pickup_facility_name" |
+  "destination_address" | "destination_city" | "destination_state" | "destination_zip" | "dropoff_facility_name">;
 
 /**
- * Resolve both ends of one claim. `tripLocations` is the trip's raw
- * pickup/destination text; `tripId` selects the run's linked facilities.
+ * The exact pickup / drop-off values the 837P paths would use for this claim
+ * (same starting fields, same facility resolution), for the Billing board and
+ * the single-claim blocker re-check. Returns undefined when the facility
+ * lookup failed: the caller then skips the address rule instead of holding or
+ * demoting a claim on a network blip (the 837P gates still fail closed).
  */
-export function applyTransportAddresses(
-  claim: ClaimForEDI,
+export function resolveTransportAddressCheck(
+  claim: TransportEndpointClaim,
   trip: { id?: string | null; pickup_location?: string | null; destination_location?: string | null } | null | undefined,
   ctx: TransportAddressContext,
-): ClaimForEDI & { transport_address_sources: { origin: EndpointSource; destination: EndpointSource } } {
-  const out: any = { ...claim };
-  const links = (trip?.id && ctx.legFacilityByTrip[trip.id]) || null;
-  const sources: { origin: EndpointSource; destination: EndpointSource } = { origin: "claim", destination: "claim" };
+  opts: { providerState?: string | null; fallbackPickupAddress?: string | null },
+): TransportAddressCheck | undefined {
+  if (ctx.ok === false) return undefined;
+  const facilityAddressByName: Record<string, string> = {};
+  for (const f of ctx.facilities) if (f.address) facilityAddressByName[f.name] = f.address;
+  const base = buildTransportEndpointFields(claim, trip, { facilityAddressByName, ...opts });
+  const r = applyTransportAddresses(
+    { ...base, origin_type: claim.origin_type ?? null, destination_type: claim.destination_type ?? null },
+    trip,
+    ctx,
+  );
+  return {
+    origin_address: r.origin_address, origin_city: r.origin_city, origin_state: r.origin_state,
+    origin_zip: r.origin_zip, pickup_facility_name: r.pickup_facility_name,
+    destination_address: r.destination_address, destination_city: r.destination_city,
+    destination_state: r.destination_state, destination_zip: r.destination_zip,
+    dropoff_facility_name: r.dropoff_facility_name,
+  };
+}
 
-  for (const end of ["origin", "destination"] as const) {
-    const isOrigin = end === "origin";
-    const nameKey = isOrigin ? "pickup_facility_name" : "dropoff_facility_name";
-    const linkedId = isOrigin ? links?.pickup_facility_id : links?.destination_facility_id;
-    const linked = linkedId ? ctx.facilities.find((f) => f.id === linkedId) ?? null : null;
-    const tripText = isOrigin ? trip?.pickup_location : trip?.destination_location;
-    const named = findByName(ctx.facilities, tripText, claim[`${end}_address` as const]);
-    const isResidence = norm(claim[`${end}_type` as const]).includes("resid");
-
-    if (ambulanceLocationParts(claim, end).complete) {
-      // Step 0: already complete — values untouched. Only a blank facility
-      // name is filled in when the run names (or links) a company facility.
-      if (!isResidence && !(claim[nameKey] ?? "").trim()) {
-        const fac = linked ?? findByName(ctx.facilities, tripText);
-        if (fac) out[nameKey] = fac.name;
-      }
-      continue;
-    }
-
-    const candidates: Array<[FacilityAddressRow | null, EndpointSource]> = [
-      [linked, "facility_id"],
-      [named, "facility_name"],
-    ];
-    let resolved = false;
-    for (const [fac, source] of candidates) {
-      const p = completeFacilityAddress(fac);
-      if (!fac || !p) continue;
-      out[`${end}_address`] = p.street;
-      out[`${end}_city`] = p.city;
-      out[`${end}_state`] = p.state;
-      out[`${end}_zip`] = p.zip;
-      if (!isResidence) out[nameKey] = fac.name;
-      sources[end] = source;
-      resolved = true;
-      break;
-    }
-    if (!resolved) {
-      sources[end] = "incomplete";
-      // Keep the facility name for the block message when we know it.
-      const fac = linked ?? named;
-      if (fac && !isResidence && !(claim[nameKey] ?? "").trim()) out[nameKey] = fac.name;
-    }
+/** Billing provider state, same rule as the 837P paths. undefined = lookup failed. */
+export async function loadProviderState(companyId: string): Promise<string | null | undefined> {
+  if (!companyId) return undefined;
+  try {
+    const { data, error } = await supabase
+      .from("companies")
+      .select("address_state, state_of_operation")
+      .eq("id", companyId)
+      .maybeSingle();
+    if (error || !data) return undefined;
+    return (data as any).address_state ?? (data as any).state_of_operation ?? "";
+  } catch {
+    return undefined;
   }
-  out.transport_address_sources = sources;
-  return out;
 }
 
 /**
  * Load the company's facilities and the facility links of the given trips.
- * Fails open to an empty context: complete claims are unaffected, incomplete
- * ones stay incomplete and are held by the readiness gate.
+ * On a failed lookup the context is empty with `ok: false`: complete claims
+ * are unaffected and incomplete ones stay held by the 837P gates (fail
+ * closed), while the Billing board skips its address check (no false hold).
  */
 export async function loadTransportAddressContext(
   companyId: string,
@@ -133,6 +101,7 @@ export async function loadTransportAddressContext(
             .in("id", ids)
         : Promise.resolve({ data: [] as any[], error: null }),
     ]);
+    if ((facRes as any).error || (tripRes as any).error) return FAILED_CONTEXT;
     const legFacilityByTrip: TransportAddressContext["legFacilityByTrip"] = {};
     for (const t of ((tripRes as any).data ?? []) as any[]) {
       legFacilityByTrip[t.id] = {
@@ -140,8 +109,8 @@ export async function loadTransportAddressContext(
         destination_facility_id: t.leg?.destination_facility_id ?? null,
       };
     }
-    return { facilities: ((facRes as any).data ?? []) as FacilityAddressRow[], legFacilityByTrip };
+    return { facilities: ((facRes as any).data ?? []) as FacilityAddressRow[], legFacilityByTrip, ok: true };
   } catch {
-    return EMPTY_TRANSPORT_ADDRESS_CONTEXT;
+    return FAILED_CONTEXT;
   }
 }

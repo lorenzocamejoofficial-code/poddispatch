@@ -3,8 +3,9 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BillingAndClaims from "./BillingAndClaims";
 
-const { claims, patients, writes, trips, rates } = vi.hoisted(() => ({
+const { claims, patients, writes, trips, rates, facilities } = vi.hoisted(() => ({
   claims: [] as any[], patients: [] as any[], writes: [] as any[], trips: [] as any[], rates: [] as any[],
+  facilities: [] as any[],
 }));
 
 
@@ -25,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const query: any = new Proxy({}, {
         get: (_, key) => {
           if (key === "then") return (resolve: (value: unknown) => void) => {
-            let data = table === "claim_records" ? claims : table === "patients" ? patients : table === "trip_records" ? trips : table === "charge_master" ? rates : [];
+            let data = table === "claim_records" ? claims : table === "patients" ? patients : table === "trip_records" ? trips : table === "charge_master" ? rates : table === "facilities" ? facilities : [];
             if (update) {
               const matching = data.filter(c => filters.every(([op, field, value]) =>
                 op === "in" ? value.includes(c[field]) : c[field] === value));
@@ -72,10 +73,13 @@ const clean = {
   member_id: "1EG4TE5MK73", patient_dob: "1950-01-01", patient_sex: "F",
   hcpcs_codes: ["A0428"], icd10_codes: ["R53.1"], origin_type: "Residence",
   destination_type: "Hospital", origin_zip: "30301",
+  // A clean claim carries complete pickup and drop-off addresses.
+  origin_address: "100 Test St, Atlanta, GA 30301",
+  destination_address: "200 Example Ave, Atlanta, GA 30303", destination_zip: "30303",
 };
 
 beforeEach(() => {
-  claims.splice(0); patients.splice(0); writes.splice(0); trips.splice(0); rates.splice(0);
+  claims.splice(0); patients.splice(0); writes.splice(0); trips.splice(0); rates.splice(0); facilities.splice(0);
   patients.push({ id: "synthetic-patient", first_name: "Synthetic", last_name: "Patient",
     pickup_address: "100 Test St, Atlanta, GA 30301" });
 });
@@ -127,3 +131,41 @@ describe("mount readiness reconciliation", () => {
     expect(claims.map(c => c.status)).toEqual(["ready_to_bill", "paid", "ready_to_bill"]);
   });
 });
+
+describe("claim card address hold", () => {
+  const nameOnly = { ...clean, status: "needs_review", destination_type: "Dialysis Center",
+    destination_address: "Sample Dialysis Center", destination_zip: null };
+
+  it("shows 'Address incomplete' with a working facility link on an incomplete drop-off", async () => {
+    claims.push(nameOnly);
+    render(<MemoryRouter><BillingAndClaims /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Needs Review/ }))[0]);
+    expect(await screen.findByText("Address incomplete")).toBeInTheDocument();
+    expect(screen.getByText(/Drop-off address is incomplete/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open facility/ })).toHaveAttribute("href", "/facilities?q=Sample%20Dialysis%20Center");
+  });
+
+  it("holds a Ready to Bill claim with an incomplete drop-off back in Needs Review", async () => {
+    claims.push({ ...nameOnly, status: "ready_to_bill" });
+    render(<MemoryRouter><BillingAndClaims /></MemoryRouter>);
+    await waitFor(() => expect(claims[0].status).toBe("needs_review"));
+  });
+
+  it("shows no flag once the company facility carries the full address", async () => {
+    facilities.push({ id: "fac-1", name: "Sample Dialysis Center", address: "1820 Example Rd, Decatur, GA 30033", facility_type: "dialysis", dialysis_subtype: "freestanding" });
+    claims.push(nameOnly);
+    render(<MemoryRouter><BillingAndClaims /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Needs Review/ }))[0]);
+    await screen.findByText("Synthetic Patient");
+    expect(screen.queryByText("Address incomplete")).toBeNull();
+  });
+
+  it("shows no flag on a complete claim", async () => {
+    claims.push({ ...clean, status: "needs_review" });
+    render(<MemoryRouter><BillingAndClaims /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Needs Review/ }))[0]);
+    await screen.findByText("Synthetic Patient");
+    expect(screen.queryByText("Address incomplete")).toBeNull();
+  });
+});
+

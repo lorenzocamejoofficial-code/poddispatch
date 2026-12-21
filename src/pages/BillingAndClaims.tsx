@@ -89,7 +89,8 @@ import { toast } from "sonner";
 import { PCRTooltip } from "@/components/pcr/PCRTooltip";
 import { ADMIN_TOOLTIPS } from "@/lib/admin-tooltips";
 import { CleanTripBadge } from "@/components/billing/CleanTripBadge";
-import { detectClaimBlockers, detectPcsDocumentFlags, fetchClaimBlockerSnapshot } from "@/lib/claim-blockers";
+import { detectClaimBlockers, detectPcsDocumentFlags, fetchClaimBlockerSnapshot, isAddressIssue } from "@/lib/claim-blockers";
+import { loadProviderState, loadTransportAddressContext, resolveTransportAddressCheck } from "@/lib/claim-transport-address";
 import { pcsDocumentDatesFor } from "@/lib/pcs-document";
 import { expectedRevenueBasisLabel } from "@/lib/expected-payment";
 import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
@@ -315,7 +316,7 @@ export default function BillingAndClaims() {
         ? supabase.from("patients").select("id, first_name, last_name, dob, sex, primary_payer, member_id, pickup_address, secondary_payer, secondary_member_id, secondary_payer_id, pcs_on_file, pcs_signed_date, pcs_expiration_date, prior_auth_utn, prior_auth_period_start, prior_auth_period_end, standing_order, recurrence_days, hospice_enrolled, hospice_election_date, terminal_illness_icd").in("id", patientIds)
         : Promise.resolve({ data: [] }),
       tripIds.length > 0
-        ? supabase.from("trip_records" as any).select("id, leg_id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, updated_at, pickup_location, destination_location, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name)").in("id", tripIds)
+        ? supabase.from("trip_records" as any).select("id, leg_id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, updated_at, pickup_location, destination_location, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name, oneoff_pickup_address)").in("id", tripIds)
         : Promise.resolve({ data: [] }),
       // Dialysis facilities (active company only) so cards resolve G/J from the facility record, like the 837P.
       supabase.from("facilities" as any).select("name, address, facility_type, dialysis_subtype").eq("company_id", scopedCompanyId).eq("facility_type", "dialysis"),
@@ -323,6 +324,12 @@ export default function BillingAndClaims() {
     const dialysisFacs = ((dialysisFacRows ?? []) as any[]);
     // Signed-PCS documents on these patients / trips (null = lookup failed).
     const pcsDocs = await loadPcsDocumentIndex(scopedCompanyId, [...patientIds, ...tripIds]);
+    // Pickup / drop-off addresses resolved exactly like the 837P paths, so a
+    // card shows the address hold before the biller tries to export.
+    const [addressCtx, providerState] = await Promise.all([
+      loadTransportAddressContext(scopedCompanyId, tripIds as string[]),
+      loadProviderState(scopedCompanyId),
+    ]);
 
     const pMap = new Map((pRows ?? []).map((p: any) => [p.id, {
       name: `${p.first_name} ${p.last_name}`,
@@ -387,6 +394,18 @@ export default function BillingAndClaims() {
           // A failed document lookup skips the rule on the board (no auto-demotion
           // on a network blip); the submission gate re-checks and fails closed.
           ...(pcsDocs ? { pcs_document_dates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id) } : {}),
+          // Same rule for the address hold: a failed facility / company lookup
+          // leaves `transport_address_check` unset and the board skips it.
+          ...(() => {
+            if (providerState === undefined) return {};
+            const check = resolveTransportAddressCheck(
+              { ...c, origin_type: c.origin_type ?? tripData?.origin_type ?? null, destination_type: c.destination_type ?? tripData?.destination_type ?? null },
+              tripData ? { id: c.trip_id, pickup_location: tripData.pickup_location, destination_location: tripData.destination_location } : null,
+              addressCtx,
+              { providerState, fallbackPickupAddress: patData?.pickup_address ?? tripData?.leg?.oneoff_pickup_address ?? null },
+            );
+            return check ? { transport_address_check: check } : {};
+          })(),
           patient_standing_order: patData?.standing_order ?? null,
           patient_recurrence_days: patData?.recurrence_days ?? null,
           patient_hospice_enrolled: patData?.hospice_enrolled ?? false,
@@ -2111,14 +2130,29 @@ export default function BillingAndClaims() {
                             if (!ACTIONABLE.includes(String(claim.status))) return null;
                             // Older / test claims without the signed PCS document are
                             // listed for review here but never count as blockers.
-                            const issues = [...detectClaimBlockers(claim), ...detectPcsDocumentFlags(claim)];
+                            const blockers = detectClaimBlockers(claim);
+                            // The address hold leads the list so it is never
+                            // cut off by the three-line limit.
+                            const issues = [
+                              ...blockers.filter(isAddressIssue),
+                              ...blockers.filter(i => !isAddressIssue(i)),
+                              ...detectPcsDocumentFlags(claim),
+                            ];
                             if (!issues.length) return null;
+                            const addressHeld = issues.some(isAddressIssue);
                             return (
                               <ul className="mt-1.5 space-y-0.5">
+                                {addressHeld && (
+                                  <li>
+                                    <Badge variant="outline" className="border-destructive/40 text-destructive text-[10px] px-1.5 py-0">
+                                      Address incomplete
+                                    </Badge>
+                                  </li>
+                                )}
                                 {issues.slice(0, 3).map((iss, idx) => (
                                   <li key={idx} className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-400">
                                     <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
-                                    <span className="truncate flex-1">{iss.message}</span>
+                                    <span className="truncate flex-1" title={iss.message}>{iss.message}</span>
                                     {iss.fixLabel === "Open PCS panel" && (claim as any).trip_id ? (
                                       <button
                                         type="button"

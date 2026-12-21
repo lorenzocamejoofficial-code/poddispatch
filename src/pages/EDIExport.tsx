@@ -42,7 +42,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { resolvePayerForClaim } from "@/lib/payer-directory-lookup";
 import { PayerSetupNotice } from "@/components/billing/PayerSetupNotice";
 import { isTestCompanyRow } from "@/lib/submission-mode";
-import { applyTransportAddresses, loadTransportAddressContext } from "@/lib/claim-transport-address";
+import { applyTransportAddresses, buildTransportEndpointFields, loadTransportAddressContext } from "@/lib/claim-transport-address";
 
 // Resolve payer_directory rows for a batch of claims before EDI generation.
 // Pass 2 contract: NM109 must be a real OA payer ID — never a payer-name
@@ -505,15 +505,14 @@ export default function EDIExport() {
         // Prefer snapshot fields on the claim itself (populated by
         // auto_create_claim_on_pcr_submit). Fall back to live trip data only if
         // the claim was created before the snapshot columns were backfilled.
-        const claimOriginAddr = (c as any).origin_address || trip.pickup_location || c.patient_pickup_address || null;
-        // Resolve destination address: prefer claim snapshot, then facility
-        // table lookup (by name), then raw trip destination_location as last resort.
-        const claimDestAddr = (c as any).destination_address
-          || (trip.destination_location && facilityAddrMap[trip.destination_location]
-              ? facilityAddrMap[trip.destination_location]
-              : null)
-          || trip.destination_location
-          || null;
+        // Pickup / drop-off starting fields: claim snapshot, then trip text
+        // (drop-off: a same-named facility's address), shared with the
+        // Billing board and the Simulation Lab via transport-address-core.
+        const endpoints = buildTransportEndpointFields(c as any, trip, {
+          facilityAddressByName: facilityAddrMap,
+          providerState: providerInfo.state,
+          fallbackPickupAddress: c.patient_pickup_address,
+        });
         // Resolve facility metadata for BOTH origin and destination.
         // Priority: name match against extracted facility name; if the patient
         // has a standing facility (patient.facility_id), use that meta as a
@@ -569,14 +568,7 @@ export default function EDIExport() {
           loaded_miles: c.trip_loaded_miles || 0,
           origin_type: c.origin_type,
           destination_type: c.destination_type,
-          origin_address: claimOriginAddr,
-          origin_city: (c as any).origin_city || "",
-          origin_state: (c as any).origin_state || providerInfo.state || null,
-          origin_zip: c.origin_zip,
-          destination_address: claimDestAddr,
-          destination_city: (c as any).destination_city || "",
-          destination_state: (c as any).destination_state || providerInfo.state || null,
-          destination_zip: c.destination_zip,
+          ...endpoints,
           diagnosis_codes: [],
           auth_number: c.auth_number,
           icd10_codes: c.icd10_codes || [],
@@ -587,14 +579,6 @@ export default function EDIExport() {
           stretcher_placement: trip.stretcher_placement || null,
           oxygen_required: !!trip.oxygen_during_transport,
           weight_lbs: trip.weight_lbs || pat.weight_lbs || null,
-          pickup_facility_name: extractFacilityName(claimOriginAddr) || null,
-          // When destination was resolved from the facilities table, use the
-          // facility name directly instead of trying to extract it from the
-          // address string (which won't contain the name).
-          dropoff_facility_name:
-            (trip.destination_location && facilityAddrMap[trip.destination_location]
-              ? trip.destination_location
-              : extractFacilityName(claimDestAddr)) || null,
           pcs_physician_name: (c as any).pcs_physician_name ?? null,
           pcs_physician_npi: (c as any).pcs_physician_npi ?? null,
           pcs_certification_date: (c as any).pcs_certification_date ?? null,
@@ -914,10 +898,14 @@ export default function EDIExport() {
         const isOneoff = !c.patient_id && leg?.is_oneoff;
         const rawPatientAddr = String(c.patient_pickup_address ?? "").trim();
         const parsedPat = parseAddressString(rawPatientAddr);
-        const claimOriginAddr = (c as any).origin_address || trip.pickup_location || c.patient_pickup_address || null;
-        const claimDestAddr = (c as any).destination_address
-          || (trip.destination_location && facilityAddrMap[trip.destination_location] ? facilityAddrMap[trip.destination_location] : null)
-          || trip.destination_location || null;
+        // Pickup / drop-off starting fields: claim snapshot, then trip text
+        // (drop-off: a same-named facility's address), shared with the
+        // Billing board and the Simulation Lab via transport-address-core.
+        const endpoints = buildTransportEndpointFields(c as any, trip, {
+          facilityAddressByName: facilityAddrMap,
+          providerState: providerInfo.state,
+          fallbackPickupAddress: c.patient_pickup_address,
+        });
         const originFacByName  = facByName[extractFacilityName(trip.pickup_location) || ""] || null;
         const destFacByName    = facByName[extractFacilityName(trip.destination_location) || ""] || null;
         const originFacByAddr  = originFacByName ? null : (facByAddr[normAddr(trip.pickup_location)] || null);
@@ -958,14 +946,7 @@ export default function EDIExport() {
           loaded_miles: c.trip_loaded_miles || 0,
           origin_type: c.origin_type,
           destination_type: c.destination_type,
-          origin_address: claimOriginAddr,
-          origin_city: (c as any).origin_city || "",
-          origin_state: (c as any).origin_state || providerInfo.state || null,
-          origin_zip: c.origin_zip,
-          destination_address: claimDestAddr,
-          destination_city: (c as any).destination_city || "",
-          destination_state: (c as any).destination_state || providerInfo.state || null,
-          destination_zip: c.destination_zip,
+          ...endpoints,
           diagnosis_codes: [],
           auth_number: c.auth_number,
           icd10_codes: c.icd10_codes || [],
@@ -976,8 +957,6 @@ export default function EDIExport() {
           stretcher_placement: trip.stretcher_placement || null,
           oxygen_required: !!trip.oxygen_during_transport,
           weight_lbs: trip.weight_lbs || pat.weight_lbs || null,
-          pickup_facility_name: extractFacilityName(claimOriginAddr) || null,
-          dropoff_facility_name: (trip.destination_location && facilityAddrMap[trip.destination_location] ? trip.destination_location : extractFacilityName(claimDestAddr)) || null,
           pcs_physician_name: (c as any).pcs_physician_name ?? null,
           pcs_physician_npi: (c as any).pcs_physician_npi ?? null,
           pcs_certification_date: (c as any).pcs_certification_date ?? null,

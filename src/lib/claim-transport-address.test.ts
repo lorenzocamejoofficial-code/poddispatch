@@ -2,7 +2,11 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { ambulanceLocationParts, generateEDI837P } from "./edi-837p-generator";
-import { applyTransportAddresses, EMPTY_TRANSPORT_ADDRESS_CONTEXT, type TransportAddressContext } from "./claim-transport-address";
+import {
+  applyTransportAddresses, buildTransportEndpointFields, resolveTransportAddressCheck,
+  EMPTY_TRANSPORT_ADDRESS_CONTEXT, type TransportAddressContext,
+} from "./claim-transport-address";
+import { detectClaimBlockers, isAddressIssue } from "./claim-blockers";
 import { evaluateClaimReadiness } from "./claim-readiness";
 import { fixtureClaim } from "./claim-parity.test";
 import { completeClaims, goldenProvider, goldenSubmitter } from "./__fixtures__/complete-claims-837p";
@@ -124,7 +128,9 @@ describe("incomplete addresses are held and never printed", () => {
     expect(block.severity).toBe("block");
     expect(block.message).toContain("Drop-off address is incomplete (missing street, city, ZIP)");
     expect(block.message).toContain('facility "Sample Dialysis Center"');
-    expect(block.fixPath).toBe("/facilities");
+    // The link opens Facilities already filtered to the facility to fix.
+    expect(block.fixPath).toBe("/facilities?q=Sample%20Dialysis%20Center");
+    expect(block.fixLabel).toBe("Open facility");
   });
 
   it("blocks an incomplete pickup at a residence and routes to the patient chart", () => {
@@ -153,5 +159,100 @@ describe("incomplete addresses are held and never printed", () => {
   it("is off for callers that have not resolved addresses (board rules unchanged)", () => {
     expect(evaluateClaimReadiness({ claim: nameOnlyDropoff() })
       .some((i) => i.field === "destination_address")).toBe(false);
+  });
+});
+
+// ── Billing board: the same hold on the claim card ───────────────────────
+// Synthetic claim rows as the board loads them (database columns, no PHI).
+const boardRow = (over: Record<string, unknown> = {}) => ({
+  id: "synthetic-claim", company_id: "co-1", trip_id: "trip-1", patient_id: "synthetic-patient",
+  run_date: "2026-11-19", status: "ready_to_bill", payer_type: "medicare", payer_name: "Medicare",
+  member_id: "1EG4TE5MK73", patient_dob: "1950-01-01", patient_sex: "F",
+  hcpcs_codes: ["A0428"], icd10_codes: ["R53.1"], total_charge: 400,
+  origin_type: "Residence", destination_type: "Dialysis Center",
+  origin_address: "512 Sample Dr, Norcross, GA 30071", origin_city: null, origin_state: null, origin_zip: "30071",
+  destination_address: "Sample Dialysis Center", destination_city: null, destination_state: null, destination_zip: null,
+  ...over,
+});
+const loaded = (facilities = [facility]): TransportAddressContext => ({ facilities, legFacilityByTrip: {}, ok: true });
+const withCheck = (row: any, c: TransportAddressContext, t: any = trip) => {
+  const check = resolveTransportAddressCheck(row, t, c, { providerState: "GA", fallbackPickupAddress: null });
+  return check ? { ...row, transport_address_check: check } : row;
+};
+
+describe("claim card address hold (Billing & Claims)", () => {
+  it("shows an incomplete drop-off as a hard hold with a working facility link", () => {
+    const unknownFacility = loaded([]);
+    const issues = detectClaimBlockers(withCheck(boardRow(), unknownFacility)).filter(isAddressIssue);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].field).toBe("destination_address");
+    expect(issues[0].message).toContain("Drop-off address is incomplete (missing street, city, ZIP)");
+    expect(issues[0].fixPath).toBe("/facilities?q=Sample%20Dialysis%20Center");
+  });
+
+  it("routes an incomplete residence pickup to the patient chart", () => {
+    const row = boardRow({ origin_address: "200 Oak Ave", origin_zip: "30301", destination_address: "1820 Example Rd, Decatur, GA 30033", destination_zip: "30033" });
+    const issues = detectClaimBlockers(withCheck(row, loaded(), { id: "trip-1", pickup_location: "200 Oak Ave", destination_location: "1820 Example Rd, Decatur, GA 30033" })).filter(isAddressIssue);
+    expect(issues.map((i) => i.field)).toEqual(["origin_address"]);
+    expect(issues[0].fixPath).toBe("/patients?patientId=synthetic-patient&focus=address");
+  });
+
+  it("shows no flag when the company facility resolves the drop-off", () => {
+    expect(detectClaimBlockers(withCheck(boardRow(), loaded())).filter(isAddressIssue)).toEqual([]);
+  });
+
+  it("shows no flag on a complete claim", () => {
+    const row = boardRow({ destination_address: "1820 Example Rd, Decatur, GA 30033", destination_zip: "30033" });
+    expect(detectClaimBlockers(withCheck(row, loaded([]))).filter(isAddressIssue)).toEqual([]);
+  });
+
+  it("skips the hold when the facility lookup failed (no false hold, no auto-demotion)", () => {
+    const failed: TransportAddressContext = { facilities: [], legFacilityByTrip: {}, ok: false };
+    expect(resolveTransportAddressCheck(boardRow(), trip, failed, { providerState: "GA" })).toBeUndefined();
+    expect(detectClaimBlockers(withCheck(boardRow(), failed)).filter(isAddressIssue)).toEqual([]);
+  });
+
+  it("gives the same address verdict as the 837P gate for the same claim", () => {
+    for (const c of [loaded(), loaded([])]) {
+      const row = boardRow();
+      const facilityAddressByName = Object.fromEntries(c.facilities.map((f) => [f.name, f.address!]));
+      // Export path: shared starting fields, then facility resolution, then the gate.
+      const exported = applyTransportAddresses(
+        { ...fixtureClaim({ origin_type: row.origin_type, destination_type: row.destination_type }),
+          ...buildTransportEndpointFields(row, trip, { facilityAddressByName, providerState: "GA", fallbackPickupAddress: null }) },
+        trip, c);
+      const gate = evaluateClaimReadiness({ claim: { ...exported, id: row.id, trip_id: row.trip_id, patient_id: row.patient_id }, checkTransportAddresses: true })
+        .filter(isAddressIssue).map((i) => [i.field, i.message, i.fixPath]);
+      const card = detectClaimBlockers(withCheck(row, c)).filter(isAddressIssue).map((i) => [i.field, i.message, i.fixPath]);
+      expect(card).toEqual(gate);
+    }
+  });
+});
+
+describe("shared pickup / drop-off starting fields", () => {
+  it("prefers the claim snapshot, then trip text, then the fallback pickup address", () => {
+    const f = buildTransportEndpointFields(
+      { origin_address: null, origin_city: null, origin_state: null, origin_zip: "30071",
+        destination_address: null, destination_city: null, destination_state: null, destination_zip: null },
+      { pickup_location: null, destination_location: "Sample Dialysis Center" },
+      { facilityAddressByName: { "Sample Dialysis Center": facility.address }, providerState: "GA", fallbackPickupAddress: "512 Sample Dr, Norcross, GA 30071" },
+    );
+    expect(f).toEqual({
+      origin_address: "512 Sample Dr, Norcross, GA 30071", origin_city: "", origin_state: "GA", origin_zip: "30071",
+      destination_address: "1820 Example Rd, Decatur, GA 30033", destination_city: "", destination_state: "GA", destination_zip: null,
+      pickup_facility_name: null, dropoff_facility_name: "Sample Dialysis Center",
+    });
+  });
+
+  it("keeps stored claim values untouched", () => {
+    const f = buildTransportEndpointFields(
+      { origin_address: "9 Elm St, Chattanooga, TN 37401", origin_city: "Chattanooga", origin_state: "TN", origin_zip: "37401",
+        destination_address: "Sample Dialysis Center 1820 Example Rd, Decatur, GA 30033", destination_city: "Decatur", destination_state: "GA", destination_zip: "30033" },
+      { pickup_location: "other", destination_location: "other" },
+      { facilityAddressByName: {}, providerState: "GA" },
+    );
+    expect(f.origin_state).toBe("TN");
+    expect(f.origin_address).toBe("9 Elm St, Chattanooga, TN 37401");
+    expect(f.dropoff_facility_name).toBe("Sample Dialysis Center");
   });
 });

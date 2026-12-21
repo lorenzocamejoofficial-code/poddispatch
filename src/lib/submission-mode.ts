@@ -21,11 +21,8 @@ export interface SubmissionMode {
   label: string;
 }
 
-export function isTestCompanyRow(
-  company: { is_sandbox?: boolean | null; creator_test_tenant?: boolean | null } | null | undefined,
-): boolean {
-  return !!(company?.is_sandbox || company?.creator_test_tenant);
-}
+export { isTestCompanyRow, usageIndicatorFor } from "./submission-mode-rule";
+import { isTestCompanyRow } from "./submission-mode-rule";
 
 export async function fetchSubmissionMode(companyId: string | null | undefined): Promise<SubmissionMode> {
   if (!companyId) return { isTest: false, label: "LIVE" };

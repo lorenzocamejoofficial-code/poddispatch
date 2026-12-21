@@ -14,12 +14,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { getActiveCompanyId, NO_COMPANY } from "@/lib/company-scope";
 import { PCS_DOCUMENT_FIELD, pcsDocumentDatesFor } from "@/lib/pcs-document";
 import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
+import { loadProviderState, loadTransportAddressContext, resolveTransportAddressCheck } from "@/lib/claim-transport-address";
+
+/** True for the pickup / drop-off address hold (drives the card's status chip). */
+export const isAddressIssue = (i: Pick<ReadinessIssue, "field">) =>
+  i.field === "origin_address" || i.field === "destination_address";
 
 /** Build the exact ReadinessInputs shape the claim card uses. */
 export function buildReadinessInputs(claim: any) {
   return {
     claim: {
       ...(claim as any),
+      // Pickup / drop-off as the 837P would print them (facility-resolved).
+      ...(claim.transport_address_check ?? {}),
       id: claim.id,
       trip_id: claim.trip_id,
       patient_id: claim.patient_id,
@@ -48,6 +55,9 @@ export function buildReadinessInputs(claim: any) {
     // Signed-PCS document check runs only when the loader attached the upload
     // dates (`pcs_document_dates`: array, or null when the lookup failed).
     ...(claim.pcs_document_dates !== undefined ? { pcsDocument: { uploadDates: claim.pcs_document_dates } } : {}),
+    // Address hold runs only when the loader resolved the addresses
+    // (`transport_address_check`); absent = lookup failed, rule skipped.
+    ...(claim.transport_address_check ? { checkTransportAddresses: true } : {}),
   };
 }
 
@@ -109,7 +119,7 @@ export async function fetchClaimBlockerSnapshot(
       ? supabase
           .from("trip_records" as any)
           .select(
-            "id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, patient_mobility, stretcher_placement, odometer_at_destination, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name, oneoff_pickup_address)",
+            "id, loaded_miles, signature_obtained, pcs_attached, origin_type, destination_type, loaded_at, dropped_at, trip_type, patient_mobility, stretcher_placement, odometer_at_destination, pickup_location, destination_location, leg:scheduling_legs!trip_records_leg_id_fkey(is_oneoff, oneoff_name, oneoff_pickup_address)",
           )
           .eq("id", c.trip_id)
           .eq("company_id", companyId)
@@ -120,6 +130,18 @@ export async function fetchClaimBlockerSnapshot(
   const p: any = pat;
   const t: any = trip;
   const pcsDocs = await loadPcsDocumentIndex(companyId, [c.patient_id, c.trip_id]);
+  const [addressCtx, providerState] = await Promise.all([
+    loadTransportAddressContext(companyId, [c.trip_id]),
+    loadProviderState(companyId),
+  ]);
+  const addressCheck = providerState === undefined
+    ? undefined
+    : resolveTransportAddressCheck(
+        { ...c, origin_type: c.origin_type ?? t?.origin_type ?? null, destination_type: c.destination_type ?? t?.destination_type ?? null },
+        t ? { id: c.trip_id, pickup_location: t.pickup_location, destination_location: t.destination_location } : null,
+        addressCtx,
+        { providerState, fallbackPickupAddress: p?.pickup_address ?? t?.leg?.oneoff_pickup_address ?? null },
+      );
 
   const enriched = {
     ...c,
@@ -143,6 +165,7 @@ export async function fetchClaimBlockerSnapshot(
     patient_pcs_signed_date: p?.pcs_signed_date ?? null,
     patient_pcs_expiration_date: p?.pcs_expiration_date ?? null,
     pcs_document_dates: pcsDocumentDatesFor(pcsDocs, c.patient_id, c.trip_id),
+    ...(addressCheck ? { transport_address_check: addressCheck } : {}),
 
     patient_standing_order: p?.standing_order ?? null,
     patient_recurrence_days: p?.recurrence_days ?? null,

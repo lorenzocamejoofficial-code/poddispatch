@@ -33,7 +33,7 @@ import { pcsDocumentDatesFor } from "@/lib/pcs-document";
 import { loadPcsDocumentIndex } from "@/lib/pcs-document-loader";
 import { logAuditEvent } from "@/lib/audit-logger";
 import { resolvePayerForClaim, type PayerResolution } from "@/lib/payer-directory-lookup";
-import { applyTransportAddresses, loadTransportAddressContext } from "@/lib/claim-transport-address";
+import { applyTransportAddresses, buildTransportEndpointFields, loadTransportAddressContext } from "@/lib/claim-transport-address";
 import { isSelfPayClass } from "@/lib/payer-class";
 import { isTestCompanyRow } from "@/lib/submission-mode";
 
@@ -345,12 +345,13 @@ export async function queueClaimsForSubmission(
     const rawPatientAddr = String(pat.pickup_address ?? (isOneoff ? leg?.oneoff_pickup_address : "") ?? "").trim();
     const parsedPat = parseAddressString(rawPatientAddr);
 
-    const claimOriginAddr = c.origin_address || trip.pickup_location || rawPatientAddr || null;
-    const claimDestAddr =
-      c.destination_address ||
-      (trip.destination_location && facAddrMap[trip.destination_location] ? facAddrMap[trip.destination_location] : null) ||
-      trip.destination_location ||
-      null;
+    // Pickup / drop-off starting fields, shared with the download path, the
+    // Billing board and the Simulation Lab (transport-address-core).
+    const endpoints = buildTransportEndpointFields(c, trip, {
+      facilityAddressByName: facAddrMap,
+      providerState: providerInfo.state,
+      fallbackPickupAddress: rawPatientAddr,
+    });
 
     const originFacByName = facByName[extractFacilityName(trip.pickup_location) || ""] || null;
     const destFacByName = facByName[extractFacilityName(trip.destination_location) || ""] || null;
@@ -409,14 +410,7 @@ export async function queueClaimsForSubmission(
       loaded_miles: trip.loaded_miles || 0,
       origin_type: c.origin_type,
       destination_type: c.destination_type,
-      origin_address: claimOriginAddr,
-      origin_city: c.origin_city || "",
-      origin_state: c.origin_state || providerInfo.state || null,
-      origin_zip: c.origin_zip,
-      destination_address: claimDestAddr,
-      destination_city: c.destination_city || "",
-      destination_state: c.destination_state || providerInfo.state || null,
-      destination_zip: c.destination_zip,
+      ...endpoints,
       diagnosis_codes: [],
       auth_number: c.auth_number,
       icd10_codes: c.icd10_codes || [],
@@ -427,11 +421,6 @@ export async function queueClaimsForSubmission(
       stretcher_placement: trip.stretcher_placement || null,
       oxygen_required: !!trip.oxygen_during_transport,
       weight_lbs: trip.weight_lbs || pat.weight_lbs || null,
-      pickup_facility_name: extractFacilityName(claimOriginAddr) || null,
-      dropoff_facility_name:
-        (trip.destination_location && facAddrMap[trip.destination_location]
-          ? trip.destination_location
-          : extractFacilityName(claimDestAddr)) || null,
       pcs_physician_name: c.pcs_physician_name ?? pat.pcs_physician_name ?? null,
       pcs_physician_npi: c.pcs_physician_npi ?? pat.pcs_physician_npi ?? null,
       pcs_certification_date: c.pcs_certification_date ?? null,

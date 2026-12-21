@@ -288,6 +288,13 @@
       "when": 1797386275503,
       "tag": "0040_claim_trigger_facility_address_and_payer_name",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797859257634,
+      "tag": "0041_claim_snapshot_city_state",
+      "breakpoints": true
     }
   ]
 }

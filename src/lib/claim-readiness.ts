@@ -644,8 +644,10 @@ export function evaluateClaimReadiness(inputs: ReadinessInputs): ReadinessIssue[
           message: facName
             ? `${label} address is incomplete (missing ${missing}). Add the full street, city, state and ZIP to the facility "${facName}".`
             : `${label} address is incomplete (missing ${missing}). Add this location to Facilities with its full street, city, state and ZIP, using the same name as on the trip.`,
-          fixPath: "/facilities",
-          fixLabel: "Open Facilities",
+          // Facility names are business names (not patient data), so the link
+          // can open Facilities already filtered to the one that needs fixing.
+          fixPath: facName ? `/facilities?q=${encodeURIComponent(facName)}` : "/facilities",
+          fixLabel: facName ? "Open facility" : "Open Facilities",
         });
       }
     }
