@@ -44,3 +44,4 @@
 - [ ] Gating: platform connection active + company approved for Submit / Check Payments / eligibility
 - [ ] Dead wizard + owner connection test + owner credential save removed; failures notify creator
 - [ ] "Fetch acknowledgments" button fixed; runbook rewritten
+- Paused at the user's credit check-in: connection/inbox schema applied; parser and pure routing written, not yet wired to ingest or checked. Password row retained by explicit instruction.
