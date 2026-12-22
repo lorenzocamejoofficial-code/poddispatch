@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RemittanceQuarantinePanel } from "@/components/creator/RemittanceQuarantinePanel";
 import { ReconciliationReportPanel } from "@/components/creator/ReconciliationReportPanel";
 import { AcknowledgmentsPanel } from "@/components/creator/AcknowledgmentsPanel";
+import { RemittanceInboxPanel } from "@/components/creator/RemittanceInboxPanel";
 import { SupportTicketsPanel } from "@/components/creator/SupportTicketsPanel";
 import { LoadTestHarnessPanel } from "@/components/creator/LoadTestHarnessPanel";
 import { SystemHealthPanel } from "@/components/creator/SystemHealthPanel";
@@ -959,7 +960,10 @@ export default function CreatorConsole() {
             <ReconciliationReportPanel />
           </TabsContent>
           <TabsContent value="acknowledgments">
-            <AcknowledgmentsPanel />
+            <div className="space-y-4">
+              <AcknowledgmentsPanel />
+              <RemittanceInboxPanel />
+            </div>
           </TabsContent>
           <TabsContent value="support">
             <SupportTicketsPanel />

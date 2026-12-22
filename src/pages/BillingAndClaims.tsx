@@ -32,6 +32,7 @@ import { MissingMoneyDetail } from "@/components/billing/MissingMoneyPanel";
 import { DenialRecoveryEngine } from "@/components/billing/DenialRecoveryEngine";
 import { ClaimTimelineDrawer } from "@/components/billing/ClaimTimelineDrawer";
 import { RemittanceActivityPanel } from "@/components/billing/RemittanceActivityPanel";
+import { electronicBillingReady, loadElectronicBillingStatus } from "@/lib/electronic-billing-status";
 import { RemittanceHistoryPanel } from "@/components/billing/RemittanceHistoryPanel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -540,13 +541,9 @@ export default function BillingAndClaims() {
     const t1 = setTimeout(() => { fetchData(); }, 0);
     const t2 = setTimeout(() => { fetchOverrideLogs(); }, 50);
     if (activeCompanyId) {
-      supabase.from("clearinghouse_settings" as any)
-        .select("is_configured")
-        .eq("company_id", activeCompanyId)
-        .maybeSingle()
-        .then(({ data }) => {
-          setClearinghouseConfigured(!!(data as any)?.is_configured);
-        });
+      // One platform Office Ally connection serves every company: the one-click
+      // actions appear when it is active and this company is approved.
+      loadElectronicBillingStatus().then((s) => setClearinghouseConfigured(electronicBillingReady(s)));
     }
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [fetchData, fetchQueueTrips, fetchOverrideLogs, activeCompanyId]);
@@ -596,43 +593,28 @@ export default function BillingAndClaims() {
     setOaSending(false);
   };
 
+  // Payments arrive on their own: the platform inbox files each Office Ally
+  // payment to the right company as it lands. This just refreshes the board.
   const handleCheckPayments = async () => {
     if (!activeCompanyId) return;
     setOaReceiving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("retrieve-remittance-officeally", {
-        body: { company_id: activeCompanyId },
-      });
-      if (error) {
-        // Surface the actual edge-function error body so users (and we) can
-        // see why the call failed instead of a generic "non-2xx" toast.
-        const ctx: any = (error as any).context;
-        let detail = "";
-        try {
-          const txt = await ctx?.text?.();
-          if (txt) {
-            try {
-              const j = JSON.parse(txt);
-              detail = j?.error || j?.message || txt;
-            } catch { detail = txt; }
-          }
-        } catch { /* noop */ }
-        throw new Error(detail || error.message || "Check for payments failed");
-      }
-      if (data?.error) throw new Error(data.error);
-      if (data?.received > 0) {
-        toast.success(`Imported ${data.received} payment files`);
-      } else {
-        toast.info("No new payment files found");
-      }
-      if (data?.errors?.length) {
-        toast.error(data.errors[0], { duration: 10000 });
-      }
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { count, error } = await supabase
+        .from("remittance_files" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", activeCompanyId)
+        .gte("imported_at", since);
+      if (error) throw error;
       fetchData();
       setRemittanceRefreshKey((k) => k + 1);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to check for payments", { duration: 10000 });
-      setRemittanceRefreshKey((k) => k + 1);
+      if ((count ?? 0) > 0) {
+        toast.success(`${count} payment file${count === 1 ? "" : "s"} received in the last 7 days. Claims are up to date.`);
+      } else {
+        toast.info("No payment files in the last 7 days. Payments post here automatically as they arrive.");
+      }
+    } catch {
+      toast.error("Couldn't check for payments. Please try again.");
     }
     setOaReceiving(false);
   };

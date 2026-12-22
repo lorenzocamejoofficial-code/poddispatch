@@ -68,16 +68,16 @@ async function checkResend(): Promise<Check> {
 }
 
 function checkOfficeAlly(): Check {
-  // Office Ally uses a single platform account (podlorenzo96). Outbound 837P
-  // goes through the Railway SFTP worker (its own env). Inbound 835/999/277CA
-  // is pulled by retrieve-remittance-officeally on a schedule. There is no
-  // cheap synchronous probe we can run here without touching the gateway, so
-  // we just report the integration as wired at the platform level.
+  // Office Ally uses a single platform account. The outside SFTP worker
+  // uploads 837P files from claim_submission_queue and posts every inbound
+  // file (999, 277CA, 835) to ingest-acks-officeally; nothing is pulled by a
+  // scheduled job here. There is no cheap synchronous probe, so this only
+  // reports the integration as wired at the platform level.
   return {
     name: "office_ally",
     status: "ok",
     latency_ms: 0,
-    detail: "single-account gateway; outbound via Railway, inbound via scheduled poll",
+    detail: "single-account gateway; outbound and inbound via the SFTP worker (inbox: ingest-acks-officeally)",
   };
 }
 

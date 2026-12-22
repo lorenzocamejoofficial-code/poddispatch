@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ChevronDown, RefreshCw, FileText, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { toast } from "sonner";
 
 interface AckRow {
   id: string;
@@ -81,15 +82,27 @@ export function AcknowledgmentsPanel() {
 
   useEffect(() => { load(); }, [load]);
 
-  const pollOA = async () => {
+  // Acknowledgments are delivered to the shared inbox by the upload worker;
+  // nothing is pulled from here. This re-matches the files already received
+  // that have no claim yet (e.g. a 999 that arrived before its batch was
+  // recorded) and reloads the list. It never touches payment (835) files.
+  const recheckAcks = async () => {
     setPolling(true);
     try {
-      const { error } = await supabase.functions.invoke("retrieve-remittance-officeally", { body: { fetch_acks: true } });
-      if (error) {
-        const { toast } = await import("sonner");
-        toast.error(`Office Ally poll failed: ${error.message}`);
+      const { data, error } = await supabase.functions.invoke("ingest-acks-officeally", {
+        body: { reprocess_unmatched: true },
+      });
+      if (error || data?.ok === false) {
+        toast.error(`Acknowledgment check failed: ${error?.message ?? data?.error ?? "unknown error"}`);
+      } else {
+        const n = Number(data?.reprocessed ?? 0);
+        const matched = ((data?.results ?? []) as any[]).filter((r) => Number(r?.matched ?? 0) > 0).length;
+        toast.success(
+          n === 0
+            ? "Acknowledgments are up to date. Nothing was waiting for a match."
+            : `Re-checked ${n} unmatched acknowledgment file${n === 1 ? "" : "s"}; ${matched} now matched.`,
+        );
       }
-      await new Promise(r => setTimeout(r, 1500));
       await load();
     } finally {
       setPolling(false);
@@ -124,8 +137,8 @@ export function AcknowledgmentsPanel() {
           <Button size="sm" variant="outline" onClick={load} disabled={loading} className="gap-1.5">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
-          <Button size="sm" onClick={pollOA} disabled={polling} className="gap-1.5">
-            <RefreshCw className={`h-3.5 w-3.5 ${polling ? "animate-spin" : ""}`} /> Poll OA Now
+          <Button size="sm" onClick={recheckAcks} disabled={polling} className="gap-1.5" title="Reloads acknowledgments and re-matches any that have no claim yet. New files arrive from the upload worker on its own schedule.">
+            <RefreshCw className={`h-3.5 w-3.5 ${polling ? "animate-spin" : ""}`} /> Check Acknowledgments
           </Button>
         </div>
       </CardHeader>

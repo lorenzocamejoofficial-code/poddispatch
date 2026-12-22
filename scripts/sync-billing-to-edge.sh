@@ -3,7 +3,7 @@
 # the retrieve-remittance-officeally edge function can bundle them (Supabase's
 # edge bundler only uploads files under supabase/functions/). Run after any edit
 # to src/lib/edi-835-parser.ts, denial-code-translations.ts, payer-compliance.ts,
-# remittance-match.ts, remittance-post.ts or remittance-routing.ts.
+# remittance-match.ts, remittance-post.ts, remittance-routing.ts or remittance-inbox.ts.
 #
 # src/lib stays the SINGLE source of truth. The copies are generated artifacts.
 # src/lib/remittance-parity.test.ts fails if a copy drifts from its source.
@@ -14,7 +14,7 @@ mkdir -p supabase/functions/_shared
 HEADER='// GENERATED FILE — DO NOT EDIT.'
 HEADER2='// Source of truth: src/lib/%s — regenerate with scripts/sync-billing-to-edge.sh'
 
-for f in edi-835-parser denial-code-translations payer-compliance remittance-match remittance-post remittance-routing; do
+for f in edi-835-parser denial-code-translations payer-compliance remittance-match remittance-post remittance-routing remittance-inbox; do
   out="supabase/functions/_shared/$f.ts"
   {
     echo "$HEADER"

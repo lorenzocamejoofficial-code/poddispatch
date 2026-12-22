@@ -24,12 +24,6 @@ verify_jwt = false
 [functions.validate-invite]
 verify_jwt = false
 
-[functions.test-officeally-connection]
-verify_jwt = false
-
-[functions.save-clearinghouse-credentials]
-verify_jwt = false
-
 [functions.delete-pending-crew-member]
 verify_jwt = false
 
@@ -37,9 +31,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.update-crew-member]
-verify_jwt = false
-
-[functions.retrieve-remittance-officeally]
 verify_jwt = false
 
 [functions.check-eligibility]

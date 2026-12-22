@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { electronicBillingReady, loadElectronicBillingStatus } from "@/lib/electronic-billing-status";
 
 /** Number of steps in the Getting Started wizard (clearinghouse excluded). */
 export const ONBOARDING_TOTAL_STEPS = 6;
@@ -69,7 +70,8 @@ export function useOnboardingProgress() {
             .select("id", { count: "exact", head: true })
             .eq("company_id", activeCompanyId),
       supabase.from("companies").select("npi_number, ein_number, state_of_operation, address_street, address_city, address_state, address_zip, payer_mix_medicare, payer_mix_medicaid, payer_mix_facility, payer_mix_private").eq("id", activeCompanyId).maybeSingle(),
-      supabase.from("clearinghouse_settings" as any).select("is_configured").eq("company_id", activeCompanyId).maybeSingle(),
+      // Platform connection active + this company approved (no per-company setup).
+      loadElectronicBillingStatus(),
       supabase.from("facilities" as any).select("id", { count: "exact", head: true }).eq("company_id", activeCompanyId),
       supabase.from("charge_master").select("payer_type, base_rate, mileage_rate, needs_review").eq("company_id", activeCompanyId),
     ]);
@@ -84,7 +86,7 @@ export function useOnboardingProgress() {
       c && c.npi_number && c.ein_number && c.state_of_operation &&
       c.address_street && c.address_city && c.address_state && c.address_zip
     );
-    const clearinghouseConfigured = !!(clearinghouseRes.data as any)?.is_configured;
+    const clearinghouseConfigured = electronicBillingReady(clearinghouseRes);
 
     // Option B: rates step is complete when every payer the operator ACTUALLY BILLS
     // (payer_mix_* > 0) has a confirmed charge_master row (base>0, mileage>0, not needs_review).
@@ -114,7 +116,9 @@ export function useOnboardingProgress() {
     // owned by whoever triggers it manually.
     const stepTrip = (settings as any).step_first_trip;
     const stepRates = (settings as any).step_rates_verified || ratesValid;
-    const stepClearinghouse = (settings as any).step_clearinghouse_connected || clearinghouseConfigured;
+    // Live status only: electronic billing can be paused platform-wide, so a
+    // previously stored flag must not keep reading as connected.
+    const stepClearinghouse = clearinghouseConfigured;
 
     // Wizard steps: company info → rates → trucks → crew → facility → patient
     // (the clearinghouse step was removed from the wizard; the column is kept

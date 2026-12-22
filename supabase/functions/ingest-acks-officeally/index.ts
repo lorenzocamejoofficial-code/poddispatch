@@ -1,4 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { z } from "npm:zod@3.23.8";
+import { processInboxRemittance, receiveInboxRemittance, summarizeInboxResult } from "../_shared/remittance-inbox.ts";
+import { notifyCreators } from "../_shared/notify-creators.ts";
+import { createRemittanceStore } from "./remittance-store.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -120,15 +124,18 @@ function parse277(raw: string) {
 }
 
 /* --------------------- file-type detection ---------------------- */
-type FileType = "999" | "277ca" | "277ca_summary";
+type FileType = "999" | "277ca" | "277ca_summary" | "835";
 function detectFileType(filename: string, content: string): FileType | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".999")) return "999";
+  if (lower.endsWith(".835") || lower.endsWith(".era")) return "835";
   if (lower.endsWith(".277") || /_277(ca)?\.277$/i.test(filename)) return "277ca";
   if (/_277(ca)?\.txt$/i.test(filename)) return "277ca_summary";
   // Defensive content sniff
   if (content.includes("ST*999") || content.includes("ST*997")) return "999";
   if (content.includes("ST*277") || content.includes("BHT*0085")) return "277ca";
+  // 835 payment file, whatever element separator it uses.
+  if (/(^|[^A-Za-z0-9])ST.835./.test(content)) return "835";
   return null;
 }
 function parseSourceMeta(filename: string) {
@@ -156,7 +163,7 @@ function parsePCN(pcn: string): { runDate: string; idPrefix: string } | null {
 async function matchAndApply(
   supabase: any,
   ackFile: { id: string; filename: string; submitted_filename: string | null },
-  fileType: FileType,
+  fileType: Exclude<FileType, "835">,
   content: string,
 ) {
   const filename = ackFile.filename;
@@ -367,6 +374,49 @@ async function matchAndApply(
   return { matched, updated, unmatched, summary };
 }
 
+/* ------------------------- request body ------------------------- */
+const BodySchema = z.object({
+  reprocess_unmatched: z.boolean().optional(),
+  /** Re-run an inbox 835 that stopped part-way or failed (creator/worker). */
+  reprocess_remittance_id: z.string().uuid().optional(),
+  /** Worker report on the single Office Ally connection. */
+  connection_status: z.object({ ok: z.boolean(), error: z.string().max(1000).optional() }).optional(),
+  filename: z.string().min(1).max(500).optional(),
+  content: z.string().min(1).optional(),
+  content_base64: z.string().min(1).optional(),
+  file_type: z.enum(["999", "277ca", "277ca_summary", "835"]).optional(),
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Connection state lives on the one vendor row. A failure tells the system
+ *  creators (once per distinct error) and never reaches a tenant. */
+// deno-lint-ignore no-explicit-any
+async function recordConnection(supabase: any, ok: boolean, errorText?: string) {
+  const { data: vendor, error } = await supabase.from("vendor_clearinghouse_settings")
+    .select("id, last_error").order("created_at").limit(1).maybeSingle();
+  if (error || !vendor) {
+    console.error("vendor connection row unavailable:", error?.message ?? "no row");
+    return;
+  }
+  if (ok) {
+    await supabase.from("vendor_clearinghouse_settings")
+      .update({ last_receive_at: new Date().toISOString(), last_error: null }).eq("id", vendor.id);
+    return;
+  }
+  const msg = (errorText || "Unknown connection error").slice(0, 500);
+  await supabase.from("vendor_clearinghouse_settings").update({ last_error: msg }).eq("id", vendor.id);
+  if (vendor.last_error !== msg) {
+    await notifyCreators(supabase, `Office Ally connection problem: ${msg}`);
+  }
+}
+
 /* ---------------------------- handler --------------------------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -406,13 +456,50 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  let body: any;
-  try { body = await req.json(); } catch { return new Response(JSON.stringify({ ok: false, error: "Invalid JSON" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }); }
+  let rawBody: unknown;
+  try { rawBody = await req.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+  const parsedBody = BodySchema.safeParse(rawBody);
+  if (!parsedBody.success) {
+    return json({ ok: false, error: "Invalid request", fields: parsedBody.error.flatten().fieldErrors }, 400);
+  }
+  const body = parsedBody.data;
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+  /* ---- Worker report on the shared Office Ally connection ---- */
+  if (body.connection_status) {
+    await recordConnection(supabase, body.connection_status.ok, body.connection_status.error);
+    if (!body.filename) return json({ ok: true, recorded: true });
+  }
+
+  /* ---- Re-run one stored 835 (finishes whatever was not filed yet) ---- */
+  if (body.reprocess_remittance_id) {
+    const { data: row, error } = await supabase.from("clearinghouse_remittance_inbox")
+      .select("id, filename, raw_content").eq("id", body.reprocess_remittance_id).maybeSingle();
+    if (error) return json({ ok: false, error: error.message }, 500);
+    if (!row) return json({ ok: false, error: "Payment file not found" }, 404);
+    const store = createRemittanceStore(supabase);
+    try {
+      const result = await processInboxRemittance(store, { id: row.id, filename: row.filename, content: row.raw_content });
+      // Counts on the inbox row describe the whole file, so recount from what is filed.
+      const [{ count: filed }, { count: held }] = await Promise.all([
+        supabase.from("remittance_files").select("id", { count: "exact", head: true }).eq("inbound_file_id", row.id),
+        supabase.from("remittance_quarantine").select("id", { count: "exact", head: true }).eq("inbound_file_id", row.id),
+      ]);
+      await supabase.from("clearinghouse_remittance_inbox").update({
+        transaction_count: result.transaction_count, routed_count: filed ?? 0, quarantined_claims: held ?? 0,
+        summary: summarizeInboxResult(result), parse_error: null, processed_at: new Date().toISOString(),
+      }).eq("id", row.id);
+      return json({ ok: true, filename: row.filename, file_type: "835", ...result });
+    } catch (err) {
+      const msg = (err as Error).message;
+      await supabase.from("clearinghouse_remittance_inbox").update({ parse_error: msg, processed_at: new Date().toISOString() }).eq("id", row.id);
+      return json({ ok: false, error: msg, filename: row.filename }, 500);
+    }
+  }
+
   /* ---- Backfill mode: re-run matching against all unmatched ack files ---- */
-  if (body?.reprocess_unmatched === true) {
+  if (body.reprocess_unmatched === true) {
     const { data: rows, error } = await supabase
       .from("clearinghouse_ack_files")
       .select("id, filename, file_type, submitted_filename, raw_content, claims_matched")
@@ -425,7 +512,7 @@ Deno.serve(async (req) => {
     const results: any[] = [];
     for (const r of rows ?? []) {
       try {
-        const out = await matchAndApply(supabase, { id: r.id, filename: r.filename, submitted_filename: r.submitted_filename }, r.file_type as FileType, r.raw_content as string);
+        const out = await matchAndApply(supabase, { id: r.id, filename: r.filename, submitted_filename: r.submitted_filename }, r.file_type as "999" | "277ca", r.raw_content as string);
         results.push({ filename: r.filename, ...out });
       } catch (err) {
         results.push({ filename: r.filename, error: (err as Error).message });
@@ -434,17 +521,56 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true, reprocessed: results.length, results }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const filename: string = body?.filename || "";
-  const contentB64: string = body?.content_base64 || "";
-  const contentRaw: string | undefined = body?.content;
+  const filename: string = body.filename || "";
+  const contentB64: string = body.content_base64 || "";
+  const contentRaw: string | undefined = body.content;
   if (!filename || (!contentB64 && !contentRaw)) {
     return new Response(JSON.stringify({ ok: false, error: "filename and content required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const content = contentRaw ?? new TextDecoder().decode(Uint8Array.from(atob(contentB64), (c) => c.charCodeAt(0)));
-  const fileType = (body?.file_type as FileType | undefined) ?? detectFileType(filename, content);
+  let content: string;
+  try {
+    content = contentRaw ?? new TextDecoder().decode(Uint8Array.from(atob(contentB64), (c) => c.charCodeAt(0)));
+  } catch {
+    return json({ ok: false, error: "content_base64 is not valid base64", filename }, 400);
+  }
+  const fileType = (body.file_type as FileType | undefined) ?? detectFileType(filename, content);
   if (!fileType) {
     return new Response(JSON.stringify({ ok: false, error: "Could not detect file type", filename }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
+  /* ---- 835 payment file: stored once, split per payment, routed per company ---- */
+  if (fileType === "835") {
+    try {
+      const outcome = await receiveInboxRemittance(createRemittanceStore(supabase), { filename, content }, sha256Hex);
+      await recordConnection(supabase, true);
+      if (outcome.status === "duplicate") {
+        return json({ ok: true, skipped: true, reason: `duplicate_${outcome.duplicate}`, filename, file_type: "835" });
+      }
+      if (outcome.status === "failed") {
+        await notifyCreators(supabase, `Payment file ${filename} could not be processed: ${outcome.error}`);
+        return json({ ok: false, error: outcome.error, filename, file_type: "835" }, 422);
+      }
+      const r = outcome.result;
+      if (r.quarantined_claims > 0) {
+        await notifyCreators(
+          supabase,
+          `Payment file ${filename}: ${r.quarantined_claims} payment line(s) need review in Remittance Quarantine ` +
+            `(${r.routed_count} of ${r.transaction_count} payment(s) routed to a company).`,
+        );
+      }
+      return json({
+        ok: true, filename, file_type: "835", resumed: outcome.resumed,
+        transactions: r.transaction_count, routed: r.routed_count, posted: r.posted_claims, quarantined: r.quarantined_claims,
+      });
+    } catch (err) {
+      // A database failure part-way: the file stays unfinished and the next
+      // delivery (or a creator re-run) completes it without double posting.
+      const msg = (err as Error).message;
+      console.error("835 ingest failed:", msg);
+      await notifyCreators(supabase, `Payment file ${filename} stopped part-way and needs a re-run: ${msg}`);
+      return json({ ok: false, error: msg, filename, file_type: "835" }, 500);
+    }
   }
 
   // Idempotent insert (UNIQUE filename). If duplicate, skip.

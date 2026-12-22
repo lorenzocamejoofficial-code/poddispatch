@@ -126,7 +126,7 @@ function VerifyInsuranceButton({ configured, canUse }: { configured: boolean; ca
                         </Button>
                       </span>
                     </TooltipTrigger>
-                    <TooltipContent>Activate Office Ally clearinghouse in Settings to enable</TooltipContent>
+                    <TooltipContent>Real-time insurance checks aren't available yet</TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               )}

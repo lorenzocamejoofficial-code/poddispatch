@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RefreshCw, AlertTriangle, CheckCircle2, FileDown, Inbox } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -23,54 +22,54 @@ interface RemittanceFile {
   status: string | null;
 }
 
-interface ClearinghouseSnapshot {
+/** Platform connection state. Creator-only: tenants never see it. */
+interface PlatformConnection {
   last_receive_at: string | null;
-  last_error?: string | null;
-  is_active: boolean | null;
-  auto_receive_enabled: boolean | null;
+  last_error: string | null;
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  imported: "Posted",
+  quarantined: "Under review",
+  unmatched: "Unmatched",
+  no_claims: "No claims",
+  processing: "Processing",
+};
+
+/**
+ * This company's payment files. Payments arrive through the one platform
+ * Office Ally inbox and are filed here per company; the list is always scoped
+ * to the active company.
+ */
 export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
   const { isSystemCreator } = useAuth();
   const [files, setFiles] = useState<RemittanceFile[]>([]);
-  const [snapshot, setSnapshot] = useState<ClearinghouseSnapshot | null>(null);
-  // Vendor test_mode is a creator-only diagnostic flag. It never decides
-  // live vs test files (company type does, see submission-mode.ts).
-  const [vendorTestMode, setVendorTestMode] = useState(false);
+  const [platform, setPlatform] = useState<PlatformConnection | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!companyId) return;
     setLoading(true);
-    const [{ data: filesData }, { data: chData }, { data: vendorData }] = await Promise.all([
+    const [filesRes, vendorRes] = await Promise.all([
       supabase
         .from("remittance_files" as any)
         .select("id, file_name, file_identifier, imported_at, claims_matched, claims_updated, total_paid, status")
         .eq("company_id", companyId)
         .order("imported_at", { ascending: false })
         .limit(10),
-      // The shared connection's raw error text is creator-only; creators get it
-      // from the creator lookup, everyone else reads the status fields only.
       isSystemCreator
-        ? (supabase as any)
-            .rpc("creator_clearinghouse_settings")
-            .select("last_receive_at, last_error, is_active, auto_receive_enabled")
-            .eq("company_id", companyId)
+        ? supabase
+            .from("vendor_clearinghouse_settings" as any)
+            .select("last_receive_at, last_error")
+            .order("created_at")
+            .limit(1)
             .maybeSingle()
-        : supabase
-            .from("clearinghouse_settings")
-            .select("last_receive_at, is_active, auto_receive_enabled")
-            .eq("company_id", companyId)
-            .maybeSingle(),
-      supabase
-        .from("vendor_clearinghouse_settings" as any)
-        .select("test_mode")
-        .limit(1)
-        .maybeSingle(),
+        : Promise.resolve({ data: null }),
     ]);
-    setFiles((filesData as unknown as RemittanceFile[]) ?? []);
-    setSnapshot((chData as unknown as ClearinghouseSnapshot) ?? null);
-    setVendorTestMode(((vendorData as any)?.test_mode) === true);
+    setLoadFailed(!!filesRes.error);
+    setFiles((filesRes.data as unknown as RemittanceFile[]) ?? []);
+    setPlatform((vendorRes.data as unknown as PlatformConnection) ?? null);
     setLoading(false);
   }, [companyId, isSystemCreator]);
 
@@ -78,63 +77,40 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
     load();
   }, [load, refreshKey]);
 
-  if (!snapshot) return null;
-
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Inbox className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold">Remittance Activity</h3>
-          {vendorTestMode && (
-            <Badge variant="outline" className="text-[10px] uppercase" title="Creator-only diagnostic flag on the vendor record. It does not change live vs test files; company type decides that.">Vendor diagnostic flag</Badge>
-          )}
-          {snapshot.auto_receive_enabled ? (
-            <Badge variant="secondary" className="text-[10px]">Auto-receive on</Badge>
-          ) : (
-            <Badge variant="outline" className="text-[10px]">Auto-receive off</Badge>
-          )}
         </div>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            Last check:{" "}
-            {snapshot.last_receive_at
-              ? `${formatDistanceToNow(new Date(snapshot.last_receive_at))} ago`
-              : "Never"}
-          </span>
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={load} disabled={loading}>
+          {isSystemCreator && platform && (
+            <span>
+              Platform inbox last received:{" "}
+              {platform.last_receive_at ? `${formatDistanceToNow(new Date(platform.last_receive_at))} ago` : "Never"}
+            </span>
+          )}
+          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={load} disabled={loading} aria-label="Refresh payment files">
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </div>
 
-      {snapshot.last_error && (() => {
-        const raw = snapshot.last_error;
-        const isDns = /dns error|failed to lookup address|oatest\.officeally\.com/i.test(raw);
-        if (isDns && vendorTestMode) {
-          return (
-            <Alert className="py-2 border-amber-500/40 bg-amber-500/5">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-xs">
-                <span className="font-medium">Test endpoint unreachable.</span>{" "}
-                Office Ally's sandbox URL (<span className="font-mono">oatest.officeally.com</span>) isn't reachable from this environment, so no test remittance can be pulled. This is expected in sandbox mode — switch to live mode in vendor settings to retrieve real 835 files from production.
-              </AlertDescription>
-            </Alert>
-          );
-        }
-        return (
-          <Alert variant="destructive" className="py-2">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              <span className="font-medium">Last retrieval error:</span> {raw}
-            </AlertDescription>
-          </Alert>
-        );
-      })()}
+      {isSystemCreator && platform?.last_error && (
+        <Alert variant="destructive" className="py-2">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            <span className="font-medium">Platform connection error (creator only):</span> {platform.last_error}
+          </AlertDescription>
+        </Alert>
+      )}
 
-      {files.length === 0 ? (
+      {loadFailed ? (
+        <p className="text-xs text-destructive py-2">Payment files couldn't be loaded. Refresh to try again.</p>
+      ) : files.length === 0 ? (
         <p className="text-xs text-muted-foreground py-2">
-          No 835 payment files have been imported yet. Click <span className="font-medium">Check for Payments</span> above to retrieve any available remittance from Office Ally.
+          No 835 payment files yet. Payments from Office Ally post here automatically as they arrive; a file you received another way can be added with <span className="font-medium">835 Import</span>.
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -155,7 +131,7 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
                 const statusColor =
                   status === "imported"
                     ? "text-emerald-600"
-                    : status === "unmatched"
+                    : status === "unmatched" || status === "quarantined"
                     ? "text-amber-600"
                     : status === "no_claims"
                     ? "text-muted-foreground"
@@ -174,9 +150,9 @@ export function RemittanceActivityPanel({ companyId, refreshKey }: Props) {
                     <td className="py-1.5 pr-3 text-right">
                       ${Number(f.total_paid ?? 0).toFixed(2)}
                     </td>
-                    <td className={`py-1.5 pr-3 capitalize ${statusColor}`}>
+                    <td className={`py-1.5 pr-3 ${statusColor}`}>
                       {status === "imported" && <CheckCircle2 className="inline h-3 w-3 mr-1" />}
-                      {status.replace("_", " ")}
+                      {STATUS_LABEL[status] ?? status.replace(/_/g, " ")}
                     </td>
                   </tr>
                 );

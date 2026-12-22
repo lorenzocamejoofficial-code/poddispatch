@@ -5,7 +5,8 @@
  *
  * ONE implementation used by BOTH remittance ingestion paths:
  *   - manual upload  (src/pages/RemittanceImport.tsx)
- *   - automated pull (supabase/functions/retrieve-remittance-officeally)
+ *   - shared Office Ally inbox (supabase/functions/ingest-acks-officeally,
+ *     through remittance-inbox.ts)
  *
  * The edge function consumes a generated copy under
  * supabase/functions/_shared/ produced by scripts/sync-billing-to-edge.sh.

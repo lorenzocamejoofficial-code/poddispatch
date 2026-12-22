@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseEDI835Envelope } from "./edi-835-parser";
 import { matchRemittanceClaim } from "./remittance-match";
 import { buildClaimPaymentRow } from "./remittance-post";
 
 const ROOT = path.resolve(__dirname, "../..");
-const SHARED = ["edi-835-parser", "denial-code-translations", "payer-compliance", "remittance-match", "remittance-post", "remittance-routing"];
+const SHARED = ["edi-835-parser", "denial-code-translations", "payer-compliance", "remittance-match", "remittance-post", "remittance-routing", "remittance-inbox"];
 
 describe("shared module drift (src/lib ↔ supabase/functions/_shared)", () => {
   for (const name of SHARED) {
@@ -134,16 +134,34 @@ describe("automated pull ↔ manual upload parity (same 835, same shared code)",
   });
 });
 
-describe("automated retrieval never writes claim_records directly", () => {
-  it("edge function has no claim_records status update", () => {
+describe("inbox 835 path never writes claim_records directly", () => {
+  it("the database side only reads claims and writes the payment ledger", () => {
     const fn = readFileSync(
-      path.join(ROOT, "supabase/functions/retrieve-remittance-officeally/index.ts"),
+      path.join(ROOT, "supabase/functions/ingest-acks-officeally/remittance-store.ts"),
       "utf8",
     );
-    // The only claim_records access is the read of candidate claims.
-    expect(fn).not.toMatch(/from\("claim_records"\)\s*\n?\s*\.update\(/);
-    expect(fn).toContain('from("claim_payments" as any)');
-    expect(fn).toContain('from("plb_adjustments" as any)');
+    // recompute_claim_from_payments derives the claim; no update of claim_records here.
+    expect(fn).not.toMatch(/from\("claim_records"\)[\s\S]{0,40}\.(update|insert|upsert|delete)\(/);
+    expect(fn).toContain('from("claim_payments")');
+    expect(fn).toContain('from("plb_adjustments")');
     expect(fn).toContain('from("remittance_quarantine")');
+    // Claims are always read for one named company.
+    expect(fn).toMatch(/candidateClaims[\s\S]*?\.eq\("company_id", companyId\)/);
+  });
+
+  it("the ingest function uses the shared routing and posting copies", () => {
+    const fn = readFileSync(path.join(ROOT, "supabase/functions/ingest-acks-officeally/index.ts"), "utf8");
+    expect(fn).toContain('from "../_shared/remittance-inbox.ts"');
+    const inbox = readFileSync(path.join(ROOT, "supabase/functions/_shared/remittance-inbox.ts"), "utf8");
+    expect(inbox).toContain('from "./remittance-routing.ts"');
+    expect(inbox).toContain('from "./remittance-match.ts"');
+    expect(inbox).toContain('from "./remittance-post.ts"');
+  });
+
+  it("the per-company pull and owner credential paths are gone", () => {
+    for (const f of ["retrieve-remittance-officeally", "test-officeally-connection", "save-clearinghouse-credentials"]) {
+      expect(existsSync(path.join(ROOT, "supabase/functions", f))).toBe(false);
+    }
+    expect(existsSync(path.join(ROOT, "src/components/settings/ClearinghouseSettings.tsx"))).toBe(false);
   });
 });

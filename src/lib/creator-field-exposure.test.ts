@@ -15,8 +15,7 @@ const HIDDEN: Record<string, string[]> = {
   clearinghouse_settings: ["sftp_host", "sftp_username", "outbound_folder", "inbound_folder", "last_error"],
   email_send_log: ["resend_email_id", "error_message"],
 };
-// Not rendered anywhere; kept for reference only.
-const IGNORED = ["src/components/settings/ClearinghouseSettings.tsx", "src/integrations/"];
+const IGNORED = ["src/integrations/"];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {

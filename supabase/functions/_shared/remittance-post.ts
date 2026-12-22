@@ -4,7 +4,7 @@
  * Shared 835 → claim_payments row builder.
  *
  * ONE implementation used by BOTH remittance ingestion paths (manual upload
- * and the automated Office Ally pull) so the two can never drift. The edge
+ * and the shared Office Ally inbox) so the two can never drift. The edge
  * function consumes a generated copy under supabase/functions/_shared/
  * produced by scripts/sync-billing-to-edge.sh. Edit THIS file only.
  *

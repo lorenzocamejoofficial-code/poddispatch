@@ -45,6 +45,7 @@ import { findPatientDuplicate } from "@/lib/patient-duplicates";
 import { useCompanyName } from "@/hooks/useCompanyName";
 import { PatientViewDialog } from "@/components/patients/PatientViewDialog";
 import { InsuranceToolsHeader } from "@/components/patients/InsuranceToolsHeader";
+import { eligibilityReady, loadElectronicBillingStatus } from "@/lib/electronic-billing-status";
 import { ClaimTimelineDrawer } from "@/components/billing/ClaimTimelineDrawer";
 import { Download } from "lucide-react";
 import { useDwellDefaults } from "@/hooks/useDwellDefaults";
@@ -220,13 +221,10 @@ export default function Patients() {
 
   useEffect(() => {
     fetchPatients();
-    // Check clearinghouse config
     if (activeCompanyId) {
-      supabase.from("clearinghouse_settings" as any)
-        .select("is_configured")
-        .eq("company_id", activeCompanyId)
-        .maybeSingle()
-        .then(({ data }) => setClearinghouseConfigured(!!(data as any)?.is_configured));
+      // Insurance checks run on the platform connection: shown when it is
+      // active, this company is approved and the product is set up.
+      loadElectronicBillingStatus().then((st) => setClearinghouseConfigured(eligibilityReady(st)));
       // Load latest eligibility checks
       supabase.from("eligibility_checks" as any)
         .select("patient_id, is_eligible, checked_at, response_summary")

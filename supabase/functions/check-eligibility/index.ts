@@ -83,63 +83,31 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Fetch clearinghouse settings for this company
-    const { data: settings } = await supabase
-      .from("clearinghouse_settings")
-      .select("*")
-      .eq("company_id", companyId)
-      .eq("is_configured", true)
+    // [REDACTED] is the single Office Ally submitter: eligibility runs on the
+    // platform connection held on the vendor row, never on a company login.
+    // A company only needs to be approved.
+    const { data: company, error: companyErr } = await supabase
+      .from("companies")
+      .select("onboarding_status, deleted_at")
+      .eq("id", companyId)
       .maybeSingle();
-
-    if (!settings) {
+    if (companyErr) {
       return new Response(
-        JSON.stringify({ success: false, error: "Office Ally is not configured. Set up your connection in Settings first." }),
+        JSON.stringify({ success: false, error: "Could not confirm the company's status. Try again." }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!company || company.deleted_at || company.onboarding_status !== "active") {
+      return new Response(
+        JSON.stringify({ success: false, error: "Insurance checks become available once your company is approved." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const oaUsername = (settings.sftp_username ?? "").trim();
-
-    // Password lives in the server-only clearinghouse_credentials table, NOT
-    // on settings. Reading settings.sftp_password_encrypted (legacy) returns
-    // null, which is why this endpoint used to always fail.
-    const { data: credRow } = await supabase
-      .from("clearinghouse_credentials")
-      .select("sftp_password")
-      .eq("company_id", companyId)
-      .maybeSingle();
-    const oaPassword = (credRow?.sftp_password ?? "").trim();
-
-    // Fail-fast: clear, actionable messages instead of "non-2xx".
-    if (!oaUsername) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Office Ally username is missing. Re-enter it in Settings → Clearinghouse → Step 2.",
-        }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-    if (!oaPassword) {
-      // Auto-flip is_configured so the eligibility button stops teasing the user.
-      await supabase
-        .from("clearinghouse_settings")
-        .update({ is_configured: false, last_error: "Office Ally password not stored — re-enter in Settings." })
-        .eq("id", settings.id);
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: "Office Ally password not set — re-enter it in Settings → Clearinghouse → Step 2 and click Test Connection.",
-        }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // test_mode + submitter_id now live on the global vendor_clearinghouse_settings
-    // singleton (PodDispatch is the registered Office Ally vendor for all tenants).
-    const { data: vendor } = await supabase
+    const { data: vendor, error: vendorErr } = await supabase
       .from("vendor_clearinghouse_settings")
-      .select("submitter_id, test_mode, eligibility_rest_url_test, eligibility_rest_url_prod")
+      .select("submitter_id, test_mode, connection_active, sftp_username, eligibility_rest_url_test, eligibility_rest_url_prod")
+      .order("created_at")
       .limit(1)
       .maybeSingle();
     const isTestMode = (vendor as any)?.test_mode === true;
@@ -148,14 +116,24 @@ Deno.serve(async (req) => {
         ? (vendor as any)?.eligibility_rest_url_test
         : (vendor as any)?.eligibility_rest_url_prod
     ) as string | null;
+    const oaUsername = (((vendor as any)?.sftp_username) ?? "").toString().trim();
+    // The platform password is a backend secret, never a table row.
+    const oaPassword = (Deno.env.get("OFFICE_ALLY_API_PASSWORD") ?? "").trim();
     const submitterId = (((vendor as any)?.submitter_id) ?? oaUsername).toString();
 
-    if (!eligibilityUrl) {
+    // Platform setup gaps are the operator's to fix: the tenant gets a plain
+    // "not available yet" and the detail goes to the function log only.
+    if (vendorErr || !vendor || !(vendor as any).connection_active || !eligibilityUrl || !oaUsername || !oaPassword) {
+      console.error("check-eligibility unavailable:", JSON.stringify({
+        vendor_error: vendorErr?.message ?? null,
+        has_vendor_row: !!vendor,
+        connection_active: (vendor as any)?.connection_active ?? null,
+        has_url: !!eligibilityUrl,
+        has_username: !!oaUsername,
+        has_password_secret: !!oaPassword,
+      }));
       return new Response(
-        JSON.stringify({
-          success: false,
-          error: `Office Ally REST eligibility endpoint is not set${isTestMode ? " (test mode)" : ""}. The system creator must paste the OA REST URL into Vendor Clearinghouse Settings once your Office Ally eligibility product is active.`,
-        }),
+        JSON.stringify({ success: false, error: "Real-time insurance checks aren't available yet. Contact PodDispatch support." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

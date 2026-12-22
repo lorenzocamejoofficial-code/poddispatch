@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { split835Transactions } from "../_shared/remittance-routing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,6 +57,9 @@ function buildSingleClaim835(
   let trnTrace = "";
   let mostRecentNm1Pr: string | null = null;
   let mostRecentNm185: string | null = null;
+  // 5010 header loops: payer (1000A N1*PR) and payee (1000B N1*PE).
+  let mostRecentN1Pr: string | null = null;
+  let mostRecentN1Pe: string | null = null;
   let clpIdx = -1;
 
   for (let i = 0; i < segments.length; i++) {
@@ -66,6 +70,10 @@ function buildSingleClaim835(
       bprPaymentDate = els[16] || "";
     } else if (id === "TRN" && !trnTrace) {
       trnTrace = els[2] || "";
+    } else if (id === "N1" && els[1] === "PR") {
+      mostRecentN1Pr = segments[i];
+    } else if (id === "N1" && els[1] === "PE") {
+      mostRecentN1Pe = segments[i];
     } else if (id === "NM1" && els[1] === "PR") {
       mostRecentNm1Pr = segments[i];
     } else if (id === "NM1" && (els[1] === "85" || els[1] === "PE")) {
@@ -110,6 +118,8 @@ function buildSingleClaim835(
   out.push(`ST*835*0001`);
   out.push(`BPR*I*${paidStr}*C*${bprPaymentMethod}*****************${bprPaymentDate || ccyymmdd}`);
   out.push(`TRN*1*${trnTrace || ctrl}*1999999999`);
+  if (mostRecentN1Pr) out.push(mostRecentN1Pr);
+  if (mostRecentN1Pe) out.push(mostRecentN1Pe);
   if (mostRecentNm1Pr) out.push(mostRecentNm1Pr);
   if (mostRecentNm185) out.push(mostRecentNm185);
   out.push(`LX*1`);
@@ -150,9 +160,22 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const { data: isCreator } = await admin.rpc("is_system_creator_for", { _user_id: userId } as any).catch(() => ({ data: null } as any));
+    // System creators are listed in system_creators (same check as the other
+    // creator-only functions). The previous lookup called a helper that does
+    // not exist and threw before any routing could happen.
+    const { data: creatorRow, error: creatorErr } = await admin
+      .from("system_creators")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (creatorErr) {
+      return new Response(JSON.stringify({ error: "Could not verify access: " + creatorErr.message }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     // Fallback: check role directly
-    let allowed = !!isCreator;
+    let allowed = !!creatorRow;
     if (!allowed) {
       const { data: roles } = await admin
         .from("user_roles")
@@ -236,9 +259,31 @@ Deno.serve(async (req) => {
     let routedStatus: "routed_pending" | "routed_view_only" = "routed_view_only";
     const paidAmount = Number(q.paid_amount ?? 0);
 
-    if (sourceFile?.file_content && q.patient_control_number) {
+    // Lines held straight from the shared inbox have no company file yet:
+    // take only the payment transaction they came from, never the whole file.
+    let sourceContent: string | null = (sourceFile?.file_content as string | undefined) ?? null;
+    if (!sourceContent && q.inbound_file_id) {
+      const { data: inboxRow, error: inboxErr } = await admin
+        .from("clearinghouse_remittance_inbox")
+        .select("raw_content")
+        .eq("id", q.inbound_file_id)
+        .maybeSingle();
+      if (inboxErr) {
+        return new Response(JSON.stringify({ error: "Could not read the payment file: " + inboxErr.message }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (inboxRow?.raw_content) {
+        const tx = split835Transactions(inboxRow.raw_content as string)
+          .find((t) => t.index === (q.inbound_transaction_index ?? 0));
+        sourceContent = tx?.content ?? null;
+      }
+    }
+
+    if (sourceContent && q.patient_control_number) {
       const rebuilt = buildSingleClaim835(
-        sourceFile.file_content as string,
+        sourceContent,
         q.patient_control_number as string,
         paidAmount,
       );

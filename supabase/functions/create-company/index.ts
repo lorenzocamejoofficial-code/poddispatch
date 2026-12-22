@@ -157,11 +157,8 @@ Deno.serve(async (req) => {
       console.error("Seed migration_settings failed:", e);
     }
 
-    try {
-      await supabaseAdmin.from("clearinghouse_settings").insert({ company_id: companyId });
-    } catch (e) {
-      console.error("Seed clearinghouse_settings failed:", e);
-    }
+    // No per-company clearinghouse row: PodDispatch holds the one Office Ally
+    // connection for every company (vendor_clearinghouse_settings).
 
     try {
       // medicaid.requires_auth=true reflects Georgia Medicaid (Modivcare/Verida brokers).
