@@ -100,15 +100,36 @@ export function createRemittanceStore(supabase: any): RemittanceInboxFileStore {
       return (data?.secondary_payer ?? null) as string | null;
     },
 
-    async transactionHandled(inboxId, index) {
-      const f = await supabase.from("remittance_files").select("id", { count: "exact", head: true })
-        .eq("inbound_file_id", inboxId).eq("inbound_transaction_index", index);
+    async transactionProgress(inboxId, index) {
+      const f = await supabase.from("remittance_files").select("id, company_id, status")
+        .eq("inbound_file_id", inboxId).eq("inbound_transaction_index", index).maybeSingle();
       fail("Could not check the payment inbox", f.error);
-      if ((f.count ?? 0) > 0) return true;
       const q = await supabase.from("remittance_quarantine").select("id", { count: "exact", head: true })
         .eq("inbound_file_id", inboxId).eq("inbound_transaction_index", index);
       fail("Could not check the quarantine", q.error);
-      return (q.count ?? 0) > 0;
+      let paymentCount = 0;
+      let paymentTotal = 0;
+      let plbCount = 0;
+      if (f.data) {
+        for (let from = 0; ; from += PAGE) {
+          const p = await supabase.from("claim_payments").select("id, amount")
+            .eq("remittance_file_id", f.data.id).order("id").range(from, from + PAGE - 1);
+          fail("Could not read saved payments", p.error);
+          for (const r of p.data ?? []) { paymentCount++; paymentTotal += Number(r.amount) || 0; }
+          if ((p.data ?? []).length < PAGE) break;
+        }
+        const plb = await supabase.from("plb_adjustments").select("id", { count: "exact", head: true })
+          .eq("remittance_file_id", f.data.id);
+        fail("Could not read saved adjustments", plb.error);
+        plbCount = plb.count ?? 0;
+      }
+      return {
+        file: f.data ? { id: f.data.id, company_id: f.data.company_id, status: f.data.status } : null,
+        payment_count: paymentCount,
+        payment_total: Number(paymentTotal.toFixed(2)),
+        quarantine_count: q.count ?? 0,
+        plb_count: plbCount,
+      };
     },
 
     async insertRemittanceFile(row) {
@@ -135,8 +156,9 @@ export function createRemittanceStore(supabase: any): RemittanceInboxFileStore {
       fail("Could not save provider-level adjustments", error);
     },
 
-    async insertQuarantine(row) {
-      const { error } = await supabase.from("remittance_quarantine").insert(row);
+    async insertQuarantine(rows) {
+      // One statement: all rows are stored or none.
+      const { error } = await supabase.from("remittance_quarantine").insert(rows);
       fail("Could not quarantine the payment", error);
     },
 

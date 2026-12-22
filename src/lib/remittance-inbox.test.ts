@@ -33,6 +33,8 @@ function makeStore(companies: InboxCompany[], claims: Claim[]) {
   const payments: ClaimPaymentRow[] = [];
   const quarantine: InboxQuarantineRow[] = [];
   const candidateCalls: string[] = [];
+  const plb: { remittance_file_id: string }[] = [];
+  const hooks: { beforePayment?: (alreadySaved: number) => Promise<void> | void } = {};
   const store: RemittanceInboxFileStore = {
     async registerFile(f) {
       const byName = inbox.find((r) => r.filename === f.filename);
@@ -58,9 +60,16 @@ function makeStore(companies: InboxCompany[], claims: Claim[]) {
       return claims.filter((c) => c.company_id === companyId);
     },
     async secondaryPayer() { return null; },
-    async transactionHandled(inboxId, index) {
-      return files.some((f) => f.inbound_file_id === inboxId && f.inbound_transaction_index === index)
-        || quarantine.some((q) => q.inbound_file_id === inboxId && q.inbound_transaction_index === index);
+    async transactionProgress(inboxId, index) {
+      const f = files.find((x) => x.inbound_file_id === inboxId && x.inbound_transaction_index === index);
+      const paid = f ? payments.filter((p) => p.remittance_file_id === f.id) : [];
+      return {
+        file: f ? { id: f.id, company_id: f.company_id, status: f.patch?.status ?? f.status } : null,
+        payment_count: paid.length,
+        payment_total: paid.reduce((t, p) => t + p.amount, 0),
+        quarantine_count: quarantine.filter((q) => q.inbound_file_id === inboxId && q.inbound_transaction_index === index).length,
+        plb_count: f ? plb.filter((x) => x.remittance_file_id === f.id).length : 0,
+      };
     },
     async insertRemittanceFile(row) {
       const id = `file-${files.length + 1}`;
@@ -68,12 +77,16 @@ function makeStore(companies: InboxCompany[], claims: Claim[]) {
       return id;
     },
     async updateRemittanceFile(id, patch) { files.find((f) => f.id === id)!.patch = patch; },
-    async insertPayment(row) { payments.push(row); return true; },
-    async insertPlb() {},
-    async insertQuarantine(row) { quarantine.push(row); },
+    async insertPayment(row) {
+      if (hooks.beforePayment) await hooks.beforePayment(payments.length);
+      payments.push(row);
+      return true;
+    },
+    async insertPlb(rows) { plb.push(...rows); },
+    async insertQuarantine(rows) { quarantine.push(...rows); },
     async auditPrCap() {},
   };
-  return { store, inbox, files, payments, quarantine, candidateCalls };
+  return { store, inbox, files, payments, quarantine, candidateCalls, plb, hooks };
 }
 
 const alpha: InboxCompany = { id: A, npi_number: "1111111112", ein_number: "58-1111111", is_test: false };
@@ -260,6 +273,58 @@ describe("platform-wide de-duplication", () => {
     expect(again).toMatchObject({ status: "processed", resumed: true });
     expect(files).toHaveLength(2);
     expect(payments.map((p) => p.company_id)).toEqual([A, B]);
+  });
+
+  it("finishes a payment that stopped between two of its claim lines", async () => {
+    // One payment, three claim lines: paid, unknown (quarantined), paid — plus a PLB.
+    const CLAIM_A2 = "aaaa3333-3333-4333-8333-333333333333";
+    const edi = [
+      "ISA*00*          *00*          *ZZ*330897513      *ZZ*421876202      *260115*1200*^*00501*000000301*0*P*:",
+      "GS*HP*330897513*421876202*20260115*1200*301*X*005010X221A1",
+      "ST*835*0001",
+      "BPR*I*275.00*C*ACH*CCP*01*999999999*DA*123*1512345678**01*999988880*DA*98765*20260115",
+      "TRN*1*EFT0301*1512345678",
+      "N1*PR*SYNTHETIC PAYER",
+      "N1*PE*ALPHA TEST TRANSPORT LLC*XX*1111111112",
+      "LX*1",
+      "CLP*260110-aaaa1111*1*450.00*150.00*0.00*MB*PCTL1*41*1",
+      "NM1*QC*1*TESTPATIENT*ONE****MI*NOMATCH00001",
+      "CLP*260110-eeee9999*1*200.00*50.00*0.00*MB*PCTL2*41*1",
+      "NM1*QC*1*TESTPATIENT*TWO****MI*NOMATCH00002",
+      "CLP*260110-aaaa3333*1*300.00*100.00*0.00*MB*PCTL3*41*1",
+      "NM1*QC*1*TESTPATIENT*THREE****MI*NOMATCH00003",
+      "PLB*1111111112*20261231*WO:REF1*25.00",
+      "SE*14*0001",
+      "GE*1*301",
+      "IEA*1*000000301",
+    ].join("~") + "~";
+    const { store, inbox, files, payments, quarantine, plb, hooks } = makeStore(
+      [alpha, bravo],
+      [claimA, { id: CLAIM_A2, company_id: A, run_date: "2026-01-10", payer_type: "medicare" }],
+    );
+    // The first run dies while saving the third line.
+    hooks.beforePayment = (saved) => { if (saved === 1) throw new Error("connection lost"); };
+    await expect(receiveInboxRemittance(store, { filename: "ERA_3.835", content: edi }, sha)).rejects.toThrow("connection lost");
+    expect(payments).toHaveLength(1);
+    expect(quarantine).toHaveLength(1);
+    expect(files[0].patch).toBeUndefined(); // still "processing"
+    expect(inbox[0].done).toBe(false);
+
+    // In real life the first claim is now paid and no longer a payable candidate.
+    hooks.beforePayment = undefined;
+    const again = await receiveInboxRemittance(store, { filename: "ERA_3.835", content: edi }, sha);
+    expect(again).toMatchObject({ status: "processed", resumed: true });
+    expect(files).toHaveLength(1);
+    expect(payments.map((p) => [p.claim_record_id, p.amount])).toEqual([[CLAIM_A, 150], [CLAIM_A2, 100]]);
+    expect(quarantine).toHaveLength(1);
+    expect(plb).toHaveLength(1);
+    expect(files[0].patch).toMatchObject({ status: "imported", claims_matched: 2, claims_updated: 2, total_paid: 250 });
+
+    // A third delivery changes nothing.
+    await receiveInboxRemittance(store, { filename: "ERA_3.835", content: edi }, sha);
+    expect(payments).toHaveLength(2);
+    expect(quarantine).toHaveLength(1);
+    expect(plb).toHaveLength(1);
   });
 
   it("records a file that is not an 835 as failed and posts nothing", async () => {

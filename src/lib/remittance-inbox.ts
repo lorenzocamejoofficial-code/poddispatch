@@ -91,6 +91,23 @@ export interface InboxPlbRow {
   is_simulated: boolean;
 }
 
+/**
+ * Rows an earlier, interrupted run left for one transaction. Claim lines are
+ * handled strictly in file order and each leaves exactly one row (a payment or
+ * a quarantine row), so the row count says how many lines are already done.
+ */
+export interface InboxTransactionProgress {
+  /** The company file for this transaction, when one was created. */
+  file: { id: string; company_id: string; status: string } | null;
+  /** Payments already saved against that file. */
+  payment_count: number;
+  payment_total: number;
+  /** Quarantine rows already saved for this transaction. */
+  quarantine_count: number;
+  /** Provider-level adjustments already saved against that file. */
+  plb_count: number;
+}
+
 /** Everything the processor needs from the database. */
 export interface RemittanceInboxStore {
   companies(): Promise<InboxCompany[]>;
@@ -99,14 +116,15 @@ export interface RemittanceInboxStore {
   /** One company's claims that can still receive a payment. */
   candidateClaims(companyId: string): Promise<InboxCandidateClaim[]>;
   secondaryPayer(companyId: string, patientId: string): Promise<string | null>;
-  /** True when this transaction was already filed or quarantined. */
-  transactionHandled(inboxId: string, index: number): Promise<boolean>;
+  /** What an earlier run already wrote for this transaction. */
+  transactionProgress(inboxId: string, index: number): Promise<InboxTransactionProgress>;
   insertRemittanceFile(row: InboxRemittanceFileRow): Promise<string>;
   updateRemittanceFile(id: string, patch: InboxRemittanceFilePatch): Promise<void>;
   /** Returns false when the payment could not be saved. */
   insertPayment(row: ClaimPaymentRow): Promise<boolean>;
   insertPlb(rows: InboxPlbRow[]): Promise<void>;
-  insertQuarantine(row: InboxQuarantineRow): Promise<void>;
+  /** Saves all rows in ONE write: either every row is stored or none. */
+  insertQuarantine(rows: InboxQuarantineRow[]): Promise<void>;
   auditPrCap(companyId: string, claimId: string, original: number, reason: string): Promise<void>;
 }
 
@@ -136,13 +154,16 @@ export const PAYABLE_CLAIM_STATUSES = ["submitted", "ready_to_bill", "needs_corr
 const clpSegment = (r: ParsedRemittanceItem) =>
   `CLP*${r.patient_control_number}*${r.claim_status_code}*${r.charged_amount}*${r.paid_amount}*${r.patient_responsibility}**${r.payer_claim_control_number}`;
 
+/** The file itself is unusable. Retrying cannot help, unlike a failed write. */
+export class InvalidRemittanceFileError extends Error {}
+
 export async function processInboxRemittance(
   store: RemittanceInboxStore,
   inbox: { id: string; filename: string; content: string },
 ): Promise<InboxProcessResult> {
-  if (!isValid835(inbox.content)) throw new Error("The file is not a valid 835 payment file.");
+  if (!isValid835(inbox.content)) throw new InvalidRemittanceFileError("The file is not a valid 835 payment file.");
   const transactions = split835Transactions(inbox.content);
-  if (transactions.length === 0) throw new Error("The 835 file holds no payment transaction.");
+  if (transactions.length === 0) throw new InvalidRemittanceFileError("The 835 file holds no payment transaction.");
 
   const companies = await store.companies();
   const result: InboxProcessResult = {
@@ -157,14 +178,24 @@ export async function processInboxRemittance(
     };
     result.transactions.push(out);
 
-    if (await store.transactionHandled(inbox.id, tx.index)) {
+    // Finished = a company file that left "processing", or (no file) the
+    // quarantine rows of an unrouted payment, which are written in one go.
+    const progress = await store.transactionProgress(inbox.id, tx.index);
+    if (progress.file ? progress.file.status !== "processing" : progress.quarantine_count > 0) {
       out.skipped = true;
       continue;
     }
 
-    const prefixes = controlNumberPrefixes(parsed);
-    const hits = prefixes.length ? await store.claimsByIdPrefix(prefixes) : [];
-    const decision = routeTransaction(parsed, companies, hits);
+    // A transaction that was already filed stays with the company it was
+    // filed to; it is never re-routed on a resume.
+    let decision: ReturnType<typeof routeTransaction>;
+    if (progress.file) {
+      decision = { ok: true, company_id: progress.file.company_id, matched_by: "payee_npi" };
+    } else {
+      const prefixes = controlNumberPrefixes(parsed);
+      const hits = prefixes.length ? await store.claimsByIdPrefix(prefixes) : [];
+      decision = routeTransaction(parsed, companies, hits);
+    }
 
     const quarantineBase = {
       matched_company_id: null,
@@ -180,39 +211,38 @@ export async function processInboxRemittance(
       // No company can be proven: nothing is filed to any company.
       out.reason = decision.reason;
       const reason = `Payment could not be routed to a company — ${decision.reason}`;
-      if (parsed.claims.length === 0) {
-        await store.insertQuarantine({
-          ...quarantineBase, importing_company_id: null, remittance_file_id: null, expected_billing_npi: null,
-          patient_control_number: null, payer_claim_control_number: null,
-          paid_amount: parsed.bpr_total_paid, patient_responsibility: 0, claim_status_code: null,
-          raw_clp_segment: null, quarantine_reason: reason,
-        });
-        out.quarantined = 1;
-      }
-      for (const rem of parsed.claims) {
-        await store.insertQuarantine({
-          ...quarantineBase, importing_company_id: null, remittance_file_id: null, expected_billing_npi: null,
-          patient_control_number: rem.patient_control_number || null,
-          payer_claim_control_number: rem.payer_claim_control_number || null,
-          paid_amount: rem.paid_amount, patient_responsibility: rem.patient_responsibility,
-          claim_status_code: rem.claim_status_code || null,
-          raw_clp_segment: clpSegment(rem), quarantine_reason: reason,
-        });
-        out.quarantined++;
-      }
+      const unrouted = { ...quarantineBase, importing_company_id: null, remittance_file_id: null, expected_billing_npi: null };
+      const rows: InboxQuarantineRow[] = parsed.claims.length === 0
+        ? [{
+            ...unrouted, patient_control_number: null, payer_claim_control_number: null,
+            paid_amount: parsed.bpr_total_paid, patient_responsibility: 0, claim_status_code: null,
+            raw_clp_segment: null, quarantine_reason: reason,
+          }]
+        : parsed.claims.map((rem) => ({
+            ...unrouted,
+            patient_control_number: rem.patient_control_number || null,
+            payer_claim_control_number: rem.payer_claim_control_number || null,
+            paid_amount: rem.paid_amount, patient_responsibility: rem.patient_responsibility,
+            claim_status_code: rem.claim_status_code || null,
+            raw_clp_segment: clpSegment(rem), quarantine_reason: reason,
+          }));
+      // One write for the whole payment, so it is never half-quarantined.
+      await store.insertQuarantine(rows);
+      out.quarantined = rows.length;
       result.quarantined_claims += out.quarantined;
       continue;
     }
 
-    const company = companies.find((c) => c.id === decision.company_id)!;
+    const company = companies.find((c) => c.id === decision.company_id);
+    if (!company) throw new Error("The company this payment was filed to is no longer available.");
     out.company_id = company.id;
-    out.matched_by = decision.matched_by;
+    out.matched_by = progress.file ? null : decision.matched_by;
     result.routed_count++;
 
     const fileName = transactions.length > 1
       ? `${inbox.filename} (payment ${tx.index + 1} of ${transactions.length})`
       : inbox.filename;
-    const fileId = await store.insertRemittanceFile({
+    const fileId = progress.file ? progress.file.id : await store.insertRemittanceFile({
       company_id: company.id,
       file_identifier: `${inbox.filename}#${tx.index + 1}`,
       file_name: fileName,
@@ -229,12 +259,19 @@ export async function processInboxRemittance(
     });
 
     const claims = await store.candidateClaims(company.id);
-    let matched = 0;
-    let totalPaid = 0;
-    for (const rem of parsed.claims) {
+    // Resuming: the first lines already have their one row each. Skip exactly
+    // those, so nothing posts twice and nothing is left out.
+    const alreadyDone = progress.file ? progress.payment_count + progress.quarantine_count : 0;
+    let matched = progress.file ? progress.payment_count : 0;
+    let totalPaid = progress.file ? progress.payment_total : 0;
+    out.posted = progress.file ? progress.payment_count : 0;
+    out.quarantined = progress.file ? progress.quarantine_count : 0;
+    const newlyPosted = { n: 0 };
+    const newlyQuarantined = { n: 0 };
+    for (const rem of parsed.claims.slice(alreadyDone)) {
       const match = matchRemittanceClaim(rem, claims);
       if (!match.matchedClaimId) {
-        await store.insertQuarantine({
+        await store.insertQuarantine([{
           ...quarantineBase, importing_company_id: company.id, remittance_file_id: fileId,
           expected_billing_npi: (company.npi_number ?? "").trim() || null,
           patient_control_number: rem.patient_control_number || null,
@@ -245,8 +282,9 @@ export async function processInboxRemittance(
           quarantine_reason: rem.payer_claim_control_number
             ? `No matching claim found for payer control number ${rem.payer_claim_control_number}`
             : `No matching claim found for patient control number ${rem.patient_control_number}`,
-        });
+        }]);
         out.quarantined++;
+        newlyQuarantined.n++;
         continue;
       }
       matched++;
@@ -265,13 +303,14 @@ export async function processInboxRemittance(
       });
       if (await store.insertPayment(row)) {
         out.posted++;
+        newlyPosted.n++;
         totalPaid += rem.paid_amount;
         if (prCap.wasCapped) {
           await store.auditPrCap(company.id, match.matchedClaimId, prCap.original, prCap.reason ?? "");
         }
       } else {
         // A payment that could not be saved is never dropped silently.
-        await store.insertQuarantine({
+        await store.insertQuarantine([{
           ...quarantineBase, importing_company_id: company.id, remittance_file_id: fileId,
           expected_billing_npi: (company.npi_number ?? "").trim() || null,
           patient_control_number: rem.patient_control_number || null,
@@ -280,12 +319,13 @@ export async function processInboxRemittance(
           claim_status_code: rem.claim_status_code || null,
           raw_clp_segment: clpSegment(rem),
           quarantine_reason: "The claim was matched but the payment could not be saved — post it manually.",
-        });
+        }]);
         out.quarantined++;
+        newlyQuarantined.n++;
       }
     }
 
-    if (parsed.plb_adjustments.length > 0) {
+    if (parsed.plb_adjustments.length > 0 && !(progress.file && progress.plb_count > 0)) {
       await store.insertPlb(parsed.plb_adjustments.map((p) => ({
         remittance_file_id: fileId,
         company_id: company.id,
@@ -313,8 +353,9 @@ export async function processInboxRemittance(
       reconciliation_variance: variance,
     });
 
-    result.posted_claims += out.posted;
-    result.quarantined_claims += out.quarantined;
+    // Totals count only what this run wrote; earlier rows were counted then.
+    result.posted_claims += newlyPosted.n;
+    result.quarantined_claims += newlyQuarantined.n;
   }
   return result;
 }
@@ -388,7 +429,10 @@ export async function receiveInboxRemittance(
     });
     return { status: "processed", inbox_id: reg.id, resumed: !!reg.duplicate, result };
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
+    // A failed read or write leaves the file unfinished on purpose: the next
+    // delivery, or a creator re-run, picks up exactly where this one stopped.
+    if (!(err instanceof InvalidRemittanceFileError)) throw err;
+    const error = err.message;
     await store.finishFile(reg.id, {
       transaction_count: 0, routed_count: 0, posted_claims: 0, quarantined_claims: 0, summary: {}, parse_error: error,
     });

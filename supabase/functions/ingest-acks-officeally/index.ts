@@ -417,6 +417,25 @@ async function recordConnection(supabase: any, ok: boolean, errorText?: string) 
   }
 }
 
+/** After a resumed or re-run file, the inbox counts describe the whole file,
+ *  so they are recounted from what is actually filed. */
+// deno-lint-ignore no-explicit-any
+async function recountInbox(supabase: any, inboxId: string, transactionCount: number, summary: Record<string, unknown>) {
+  const { data: filed, error: filedErr } = await supabase.from("remittance_files").select("id").eq("inbound_file_id", inboxId);
+  if (filedErr) throw new Error(`Could not recount the payment file: ${filedErr.message}`);
+  const fileIds = (filed ?? []).map((f: { id: string }) => f.id);
+  const held = await supabase.from("remittance_quarantine").select("id", { count: "exact", head: true }).eq("inbound_file_id", inboxId);
+  const paid = fileIds.length
+    ? await supabase.from("claim_payments").select("id", { count: "exact", head: true }).in("remittance_file_id", fileIds)
+    : { count: 0, error: null };
+  if (held.error || paid.error) throw new Error(`Could not recount the payment file: ${(held.error ?? paid.error).message}`);
+  const { error } = await supabase.from("clearinghouse_remittance_inbox").update({
+    transaction_count: transactionCount, routed_count: fileIds.length, posted_claims: paid.count ?? 0,
+    quarantined_claims: held.count ?? 0, summary, parse_error: null, processed_at: new Date().toISOString(),
+  }).eq("id", inboxId);
+  if (error) throw new Error(`Could not update the payment inbox: ${error.message}`);
+}
+
 /* ---------------------------- handler --------------------------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -481,15 +500,7 @@ Deno.serve(async (req) => {
     const store = createRemittanceStore(supabase);
     try {
       const result = await processInboxRemittance(store, { id: row.id, filename: row.filename, content: row.raw_content });
-      // Counts on the inbox row describe the whole file, so recount from what is filed.
-      const [{ count: filed }, { count: held }] = await Promise.all([
-        supabase.from("remittance_files").select("id", { count: "exact", head: true }).eq("inbound_file_id", row.id),
-        supabase.from("remittance_quarantine").select("id", { count: "exact", head: true }).eq("inbound_file_id", row.id),
-      ]);
-      await supabase.from("clearinghouse_remittance_inbox").update({
-        transaction_count: result.transaction_count, routed_count: filed ?? 0, quarantined_claims: held ?? 0,
-        summary: summarizeInboxResult(result), parse_error: null, processed_at: new Date().toISOString(),
-      }).eq("id", row.id);
+      await recountInbox(supabase, row.id, result.transaction_count, summarizeInboxResult(result));
       return json({ ok: true, filename: row.filename, file_type: "835", ...result });
     } catch (err) {
       const msg = (err as Error).message;
@@ -552,6 +563,7 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: outcome.error, filename, file_type: "835" }, 422);
       }
       const r = outcome.result;
+      if (outcome.resumed) await recountInbox(supabase, outcome.inbox_id, r.transaction_count, summarizeInboxResult(r));
       if (r.quarantined_claims > 0) {
         await notifyCreators(
           supabase,
