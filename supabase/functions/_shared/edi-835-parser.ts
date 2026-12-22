@@ -35,7 +35,12 @@ export interface ParsedRemittanceItem {
   service_lines: ServiceLine[];
   raw_denial_codes: string[]; // e.g. ["CO-45", "PR-1"]
   payment_date: string; // from BPR16 or DTM, ISO format
-  billing_provider_npi: string; // NM1*85 (Billing Provider) — used for multi-tenant routing safety
+  /** Payee NPI from Loop 1000B N1*PE (N103 = XX, N104 = NPI) per X12
+   *  005010X221A1. Used for multi-tenant routing safety. Empty when the
+   *  payee is identified only by Tax ID. */
+  billing_provider_npi: string;
+  /** Payee Federal Tax ID: N104 when N103 = FI, else Loop 1000B REF*TJ. */
+  payee_tax_id: string;
 }
 
 const CLP_STATUS_MAP: Record<string, string> = {
@@ -62,7 +67,9 @@ export interface ParsedRemittance {
   eft_trace_number: string;     // TRN02
   payer_name: string;           // NM1*PR el 3
   payer_id: string;             // NM1*PR el 9
-  billing_provider_npi: string; // file-level NM1*85 el 9
+  billing_provider_npi: string; // Loop 1000B payee NPI (N1*PE, N103 = XX)
+  payee_tax_id: string;         // Loop 1000B payee Tax ID (N1*PE N103 = FI, or REF*TJ)
+  payee_name: string;           // N1*PE N102
   claims: ParsedRemittanceItem[];
   plb_adjustments: PLBAdjustmentParsed[];
 }
@@ -150,9 +157,17 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
   let payerName = "";
   let payerId = "";
   let bprPaymentDate = ""; // BPR16 payment date, applies to all claims in the file
-  // Per-payee-group billing NPI. Reset implicitly each time NM1*85 appears.
-  // Each new CLP inherits the most recent NM1*85 value (Loop 1000B scope).
+  // Payee (Loop 1000B). X12 005010X221A1: N1*PE*<name>*<N103>*<N104>, where
+  // N103 = XX (N104 = NPI) or FI (N104 = Federal Tax ID); the Tax ID may also
+  // come in the 1000B REF*TJ. Reset at every ST (each transaction set has
+  // exactly one payee). Each CLP inherits the payee of its transaction.
   let currentPayeeNpi = "";
+  let currentPayeeTaxId = "";
+  let currentPayeeName = "";
+  // True once the current transaction's header (1000A/1000B) has an N1*PE.
+  // The legacy NM1*85 read below is a non-standard fallback only.
+  let sawN1Pe = false;
+  let inPayeeLoop = false;
   let bprTotalPaid = 0;
   let bprPaymentMethod = "";
   let trnEftTrace = "";
@@ -171,6 +186,34 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
       }
     }
 
+    // ST — a new transaction set: new payer/payee header.
+    if (segId === "ST") {
+      currentPayeeNpi = "";
+      currentPayeeTaxId = "";
+      currentPayeeName = "";
+      sawN1Pe = false;
+      inPayeeLoop = false;
+    }
+
+    // N1 — Loop 1000A payer (PR) / Loop 1000B payee (PE)
+    if (segId === "N1") {
+      inPayeeLoop = els[1] === "PE";
+      if (els[1] === "PE") {
+        sawN1Pe = true;
+        currentPayeeName = els[2] || "";
+        const qual = (els[3] || "").toUpperCase();
+        if (qual === "XX") currentPayeeNpi = (els[4] || "").trim();
+        else if (qual === "FI") currentPayeeTaxId = (els[4] || "").replace(/\D/g, "");
+      } else if (els[1] === "PR" && !payerName) {
+        payerName = els[2] || "";
+      }
+    }
+    // REF*TJ inside Loop 1000B — payee Federal Tax ID (when N104 is the NPI).
+    if (segId === "REF" && inPayeeLoop && els[1] === "TJ" && !currentPayeeTaxId) {
+      currentPayeeTaxId = (els[2] || "").replace(/\D/g, "");
+    }
+    if (segId === "LX" || segId === "CLP") inPayeeLoop = false;
+
     // TRN — Reassociation trace number (EFT trace)
     if (segId === "TRN") {
       if (!trnEftTrace) trnEftTrace = els[2] || "";
@@ -183,7 +226,10 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
         // Payer
         payerName = els[3] || "";
         payerId = els[9] || "";
-      } else if (entityId === "85") {
+      } else if (entityId === "85" && !sawN1Pe) {
+        // NON-STANDARD: NM1*85 is not part of the 5010 835 (it is the 837
+        // billing-provider segment). Kept only as a fallback for older
+        // synthetic files that carry no N1*PE; N1*PE always wins.
         // Payee / Billing Provider (Loop 1000B). Applies to all subsequent CLPs
         // until the next NM1*85. Multi-payee 835s have one NM1*85 per group.
         // Loop 1000B is envelope-level and never overrides an in-progress claim.
@@ -219,10 +265,10 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
       loop = "claim";
 
       if (!currentPayeeNpi) {
-        // No NM1*85 has appeared yet — leave NPI empty so the writer can quarantine.
+        // No payee NPI (N1*PE XX) has appeared yet — leave NPI empty so the writer can quarantine.
         // eslint-disable-next-line no-console
         console.warn(
-          "[edi-835-parser] CLP encountered before any NM1*85; billing_provider_npi will be empty for claim",
+          "[edi-835-parser] CLP encountered before any payee NPI; billing_provider_npi will be empty for claim",
           els[1]
         );
       }
@@ -243,7 +289,8 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
         service_lines: [],
         raw_denial_codes: [],
         payment_date: bprPaymentDate, // default from BPR, may be overridden by DTM
-        billing_provider_npi: currentPayeeNpi, // from most recent NM1*85 (Loop 1000B)
+        billing_provider_npi: currentPayeeNpi, // Loop 1000B N1*PE (XX)
+        payee_tax_id: currentPayeeTaxId,
       };
     }
 
@@ -354,9 +401,12 @@ export function parseEDI835Envelope(rawContent: string): ParsedRemittance {
     eft_trace_number: trnEftTrace,
     payer_name: payerName,
     payer_id: payerId,
-    // Retained for envelope-level diagnostics; reflects the LAST NM1*85 seen.
-    // Per-claim NPI is on each ParsedRemittanceItem.billing_provider_npi.
+    // Envelope-level payee of the LAST transaction set; per-claim values are
+    // on each ParsedRemittanceItem. Route multi-transaction files per
+    // transaction (see remittance-routing.ts), never on these.
     billing_provider_npi: currentPayeeNpi,
+    payee_tax_id: currentPayeeTaxId,
+    payee_name: currentPayeeName,
     claims: results,
     plb_adjustments: plbAdjustments,
   };

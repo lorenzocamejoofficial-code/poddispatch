@@ -6,7 +6,7 @@ import { matchRemittanceClaim } from "./remittance-match";
 import { buildClaimPaymentRow } from "./remittance-post";
 
 const ROOT = path.resolve(__dirname, "../..");
-const SHARED = ["edi-835-parser", "denial-code-translations", "payer-compliance", "remittance-match", "remittance-post"];
+const SHARED = ["edi-835-parser", "denial-code-translations", "payer-compliance", "remittance-match", "remittance-post", "remittance-routing"];
 
 describe("shared module drift (src/lib ↔ supabase/functions/_shared)", () => {
   for (const name of SHARED) {
