@@ -1566,6 +1566,12 @@ export default function PCRPage() {
         if (exportTarget.target === "ga-3.5.0") {
           const { data, error } = await supabase.functions.invoke("ga-pcr", { body: { action: "queue", trip_id: trip.id, company_id: trip.company_id } });
           if (error || data?.status !== "queued") toast.error("PCR finalized, but Georgia XML was not queued. Retry the Georgia submission.");
+          else if (data?.submission_id) {
+            // Send the queued Georgia record. The function only transmits for a
+            // test company with a state-issued agency ID; otherwise it stays queued.
+            supabase.functions.invoke("submit-gemsis-pcr", { body: { submission_id: data.submission_id } })
+              .catch((err) => console.error("Georgia submission send failed (non-blocking):", err));
+          }
         } else supabase.functions.invoke("submit-gemsis-pcr", {
           body: { trip_id: trip.id, test_mode: true },
         }).catch((err) => console.error("NEMSIS submission queue failed (non-blocking):", err));
