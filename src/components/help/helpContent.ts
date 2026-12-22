@@ -117,7 +117,7 @@ export const PAGE_HELP: Record<string, { title: string; content: HelpSection }> 
         "Trucks marked DOWN show a red badge, runs cannot be added.",
         "Copy Week: copies crew assignments to a target week you select, without copying runs or overwriting existing assignments.",
         "Operational Alerts panel: shows and lets you resolve late/conflict alerts.",
-        "Comms Outbox: view pending communication events for the day.",
+        "Communications: active runs with Call Patient and Call Facility buttons for delay calls.",
         "Concurrent edit protection: if another user updates the same schedule, you'll be prompted to refresh.",
         "Suggest trucks (sparkle icon on an unassigned run): ranks crewed trucks for that run with one-line reasons. Advisory only, you still drag the run yourself.",
         "Check impact (add-run forms): shows if the run is coverable, which runs it would push late, and the least-bad truck. Hard appointments are protected first, then waiting return trips; flexible runs yield.",

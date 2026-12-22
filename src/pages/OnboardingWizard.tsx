@@ -68,7 +68,7 @@ const STEPS = [
     icon: Users,
     title: "Add Your First Patient",
     description: "Create a patient record so you can schedule a run.",
-    blurb: "On the Patients page, start with Discover Coverage (find every active policy) and Verify Insurance (confirm eligibility) — both live as buttons next to Add Patient. Once coverage is confirmed, add the patient with demographics, PCS docs, ICD-10 codes, and standing orders.",
+    blurb: "On the Patients page, click Add Patient and enter demographics, the insurance plan (picked from the list) with the member ID, PCS documents, ICD-10 codes, and the transport schedule.",
     cta: "Go to Patients",
     route: ONBOARDING_STEP_ROUTES.patients,
     progressKey: "step_patients_added" as const,

@@ -52,4 +52,6 @@
 - [x] Crew on Unit 7 (Darnell Price + prospect) and runs Dec 22-31; Gloria Hampton on Medicare Georgia
 - [x] Publish requested (confirm the live site serves the new version)
 - [ ] Not checked past the authenticator screen (enrolling would use up his setup)
-- [ ] Approved-pending: help/tour text corrections listed in .lovable/plan.md (not requested yet)
+- [x] Office-side guide cards and Help panel text corrected; prospect's guide cards re-armed
+- [x] Darnell Price confirmed on Unit 7 for Dec 22-31 (already assigned; not checked on screen, no password)
+- [ ] Crew Dashboard help still says the PCR opens at the patient-contact tap; not settled against the page
