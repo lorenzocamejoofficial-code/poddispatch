@@ -1,82 +1,115 @@
-# One creator-held Office Ally connection
+# Peachtree sandbox for the prospect: findings and recommendation
 
-Nothing has been changed. Findings are from the code and the live data today.
+Investigation only. Nothing was changed. I could not sign in to click through the screens (two-step verification), so everything below comes from the code and the live data.
 
-## What the existing code does
+## 1. Crew access with one login
 
-### 1. The connection
-| Piece | What it holds | Who can read / write | Per company? |
-|---|---|---|---|
-| `vendor_clearinghouse_settings` | Submitter ID 421876202, submitter name/contact, receiver 330897513, test-mode flag, two eligibility URLs (both empty) | Creator only. Billing roles get just the envelope fields through a narrow lookup | No, one row. Holds no login |
-| `clearinghouse_settings` | Host, port, username, upload/download folders, configured, active, auto-send, auto-receive, last send/receive, last error | The company's owner (and creator) can read, insert and update | Yes, one row per company, seeded empty at company creation |
-| `clearinghouse_credentials` | The password, stored as plain text (the runbook says "encrypted"; the code stores it as typed) | Creator can read; written only by the save function, which accepts a company owner | Yes |
-| ClearinghouseSettings wizard | Three steps: account, login + test, auto-send/receive | Written for the company owner | Yes, but **no screen renders it any more**; it is dead code |
+Yes, Marcus Webb's login can already do both sides. No second account or extra role is needed.
 
-Live data: exactly one connection row exists, on "Lorenzo Test Company" (host ftp10.officeally.com, username set, one stored password, configured = true, never a successful send or receive stamp, last error set). No other company has a login. So the platform login is currently filed as if it belonged to one tenant.
+- Owners can open every crew page (Crew Dashboard, Patients, Schedule, Checklist, PCR, My Certifications). The only requirement is three approved, unexpired, self-confirmed certifications. Marcus has all three (EMT number to 2028, CPR to 2027, driver's license to 2030).
+- He is already on a crew: Unit 7 with Darnell Price, but only for Dec 15.
+- How he gets there: choose the crew entrance on the sign-in page, or open /crew-dashboard directly. The office menu has no link to the crew side and the crew menu has no link back, so switching means typing the address or signing out and back in.
 
-### 2. Sending
-- There is no `send-claims-officeally` function. Sending is: Billing or Pre-Submit Checklist → shared generator → one row in `claim_submission_queue` (the 837P text, file name, the company, its claim ids) → an outside SFTP worker (Railway) uploads it and marks the row submitted.
-- The app never reads any company's login to send. The worker uses its own stored login (per the runbook and the health check, which already says "single platform account").
-- Each queued file belongs to one company: PodDispatch in the submitter envelope, that company's NPI/Tax ID as billing provider. Many providers under one submitter is therefore already how it works, as one file per company per submit. Live: 27 files uploaded, all test, all from the one test company.
-- `test-officeally-connection` checks a typed username/password against an Office Ally web address, for a company owner. Only the dead wizard calls it.
+What stands in the way of a smooth demo:
 
-### 3. Receiving
-- **999 / 277CA:** already single-inbox. The worker posts each file to `ingest-acks-officeally` with a shared secret; files are stored once, creator-only, and routed to a company by the submitted file name → queue row → company; 277CA claim lookups are then limited to that company; anything unmatched or ambiguous is quarantined. Live: 31 files ingested.
-- **835:** per-company. `retrieve-remittance-officeally` loops over company connection rows, signs in to an Office Ally web address with *that company's* username/password, lists files, and files each whole 835 under that company. De-duplication is per company.
-- Safety net that already exists: each payment line's billing NPI is compared with the importing company's NPI; a mismatch or an unmatched claim is quarantined, never posted, and the creator can route it to the right company (which then gets only its own slice of the file). Claim matching order: payer control number → our control number (date + first 8 characters of the claim id) → member ID + date of service.
-- Under one shared account today: every 835 would land under the single company that holds the login, and every other company's payments would sit in quarantine for manual routing. Nothing would mis-post, but nothing would post automatically either.
-- No 835 has ever been received (0 files).
+- The login email in your message has a typo. The account is marcus.webb@peachtreemedtransport.com (peachtree, with the second "e").
+- Marcus has an authenticator app enrolled. Every sign-in asks for its 6-digit code, so the prospect cannot sign in alone unless they hold that authenticator. Owner, manager, dispatcher and biller logins all require this; crew logins do not.
+- The crew side shows runs only on days the person is crewed on a truck that has runs. The sandbox has one crew day (Dec 15), two runs (Dec 15), and nothing today or later. Right now the Crew Dashboard and PCR list would be empty.
+- A crew-only login already exists: Darnell Price (darnell.price@peachtreemedtransport.com), no authenticator, same three certifications. It is the simplest "crew side" login to hand over.
 
-### 4. Auto-send / auto-receive and schedules
-- Both toggles are per-company columns. Nothing reads auto-send. Auto-receive is read only by the "all companies" sweep in the 835 function.
-- No scheduled job calls any Office Ally function (the health check's "scheduled poll" does not exist in the database). The sweep runs only when a creator presses a button.
-- The creator "fetch acknowledgments" button calls the 835 function with a flag that function ignores, so it actually runs the 835 sweep.
+## 2. Help and guided cards
 
-### 5. Onboarding and what keys off "configured"
-- The setup wizard no longer has a clearinghouse step; the progress flag is still computed but unused.
-- A new company gets an empty connection row and has no screen to fill it, so it stays "not configured".
-- "Configured" currently decides: the one-click "Submit Claims to Payers" button on Billing (otherwise only the manual 837P export link shows), the "Check payments" button, the remittance activity panel, and the eligibility button on Patients. The eligibility function also requires the company's own login.
-- Failure notices tell the company owner to "check your clearinghouse settings".
+There are two systems, and both exist on both sides.
 
-## Fits vs contradicts
-| Already fits | Contradicts |
-|---|---|
-| Submitter envelope and vendor row | Per-company connection table, password table and owner write access |
-| Send queue + outside worker with one login | 835 pull signing in per company and filing whole files per company |
-| 999 / 277CA single inbox and routing | Per-company "configured" gating one-click submit, payments, eligibility |
-| NPI check + quarantine + creator routing | Per-company auto toggles; owner-facing "check your settings" messages |
-| Shared 835 parser/matcher for manual and automatic | Platform password stored in a tenant-shaped table in plain text; credential-rotation runbook describes per-tenant logins |
+- First-visit popup ("Quick tour"): opens automatically the first time a user visits a page. Seen/skipped state is stored per user and per page in `user_tour_progress`. It can be reset by the user under Account > Product Tours > "Reset all tours", or by deleting that user's rows. Marcus has 8 pages marked seen and Darnell 4, so neither would see them fresh today.
+- Help panel (questions and answers): on the crew side it is the "?" icon at the top right. On the office side there is no top-right button; it is the "Help" item inside the account menu. It has no seen state, so nothing to reset.
 
-## Proposed plan (no code yet)
+Pages with a first-visit popup:
 
-1. **One connection record, creator-only.** Add the non-secret connection status to the vendor row (host, username, last send, last receive, last error, a single pause switch). The password lives only where it is used (the worker, and a backend secret if a function ever needs it). Stop reading the per-company connection and password tables; mark them retired. Remove the stored password row once the worker is confirmed independent of it (deletion, needs your yes).
-2. **Sending.** Keep the queue and worker unchanged. Replace the per-company "configured" check with: platform connection active + company approved + billing identity complete. Every approved company gets the one-click submit button.
-3. **Receiving 835s through the same inbox as acknowledgments.** The worker posts 835 files to the ingest function. Each file is stored once, creator-only, de-duplicated platform-wide. Routing, per payment transaction in the file:
-   ```text
-   payee NPI (else Tax ID) -> exactly one company -> match claim inside that company
-        (payer control no. -> our control no. -> member + date)
-   no / several companies  -> our control no. across companies; exactly one claim
-        whose company NPI agrees -> that company
-   anything else           -> quarantine for creator routing (existing screen)
-   ```
-   Each company receives only its own transactions, with that transaction's own check total, so reconciliation and "sent by PodDispatch" audit stay per company. Posting reuses the existing shared matcher and payment builder; manual upload stays.
-4. **Schedules.** Retire the per-company toggles and the per-company sweep. Sending and receiving run on the worker's own timer; one creator pause switch. Fix the "fetch acknowledgments" button.
-5. **Eligibility.** Switch to the platform login and vendor URL; show the button when the platform has the product set up, not per company.
-6. **Onboarding and tenant screens.** Stop seeding the per-company connection row; drop the unused progress flag from calculations; delete the dead wizard, the owner connection test and the owner password-save function (or make them creator-only); connection failures notify the creator, never the owner. Tenants see only "electronic billing is on" and their submission/payment status.
-7. **Docs and guards.** Rewrite the credential-rotation runbook for one login; tests for routing (right company by NPI, Tax ID fallback, cross-company control-number check, ambiguous → quarantine, no slice ever reaches another company), platform-wide de-duplication, and that no tenant-readable path returns connection details.
+- Office: Owner Dashboard, Dispatch, Scheduling, Crew Schedule Delivery, Patients, Trips, Billing, Remittance Import, Reports, Facilities, Compliance, Employees, Trucks & Crews, Settings, Override Monitor, Migration, Onboarding, Email Activity.
+- Office pages without one: 837P Export, Account, Certification Queue, office-created PCR.
+- Crew: Crew Dashboard, Patients, Schedule, Checklist, PCR, My Certifications. An owner on the crew side gets the crew popups too.
+
+Pages with a help panel:
+
+- Office: all of the above plus 837P Export and Account. Missing: Crew Schedule Delivery (the text exists but is filed under a different name than the page asks for, so the panel never opens), Certification Queue, office-created PCR.
+- Crew: Crew Dashboard, Patients, Schedule, Checklist, PCR. Missing: My Certifications.
+
+## 3. Accuracy
+
+Wrong or stale, confirmed against the pages:
+
+- Patients popup, steps 1-2: tells the user to click "Discover Coverage". There is no such button on Patients; only "Verify Insurance" exists. The Onboarding popup repeats this.
+- Billing popup, step 2: describes "5 stages (Draft, Submitted, Paid/Partial, Denied, Closed)" and a "Unified Work Queue". Neither label appears on the page; the tabs are Claims Board, Charge Master, Missing Money, Payer Directory.
+- Billing popup, step 1: "Medicare is seeded from CMS automatically". Your own note says seeded rates are unverified.
+- Settings popup, step 2 and closing step: "clearinghouse credentials", "any time you change clearinghouses". Customers no longer have any.
+- Settings help: "Clearinghouse credentials (Office Ally) are configured separately, on the Billing & Claims page". No longer true.
+- Employees help: owner role "clearinghouse credentials", manager "cannot edit clearinghouse". No longer true. Employees popup says "the Invite button"; the button is "Add Employee".
+- Onboarding help: "you need to connect Office Ally" and "upload them to your clearinghouse portal". Contradicts the single-account model.
+- Billing help: "upload it to your clearinghouse portal"; Payer Directory described as the customer's own list of payer IDs (now a shared read-only list plus own contacts); "Check for Payments (poll Office Ally)" now only refreshes what has arrived.
+- 837P Export help: "the trading partner ID your clearinghouse assigned you" and "Most companies connect Office Ally". The submitter is PodDispatch for everyone.
+- Facilities popup: lists Hospital, SNF, Assisted Living, Dialysis Center, Wound Care Clinic, Physician Office. The page offers Dialysis, Hospital, SNF/Nursing, Outpatient Specialty, Assisted Living, Private Residence.
+- Trips popup, step 2: "Use the Kickback Checklist" on the Trips page. That checklist only appears inside a PCR that was sent back. The PCR help also presents it as always there.
+- Dispatch popup: "Comms Outbox"; the page calls it Communications.
+- Trucks popup: "Each truck stores its NPI alignment". The Trucks page has no NPI field.
+- Crew Schedule Delivery popup: "Send Email pushes it to every active crew member". The page sends to one recipient.
+- Migration popup: says trips and employees can be imported and that parallel mode "imports into a sandbox". The help panel for the same page says only patients and facilities are imported and parallel mode compares outputs.
+- Crew Dashboard: popup says open the PCR from the menu and ends with "In Service"; the help says tapping At Patient opens the PCR and ends with "In Quarters". One of the two is wrong; I have not settled which.
+
+Needs your call rather than a fix: three places say the 45-minute gap is an optional warning, off by default. That matches the Settings switch, but your standing rule says the 45-minute gap is enforced.
+
+Generic but not wrong: Owner Dashboard, Reports, Compliance popups.
+
+The crew popups for Patients, Schedule, Checklist, PCR and My Certifications read accurately against the code.
+
+## 4. Publish-readiness
+
+The published site is the version from Dec 16. It predates all 14 changes since: addresses, payer catalog, single connection, payment routing, Georgia test connection.
+
+What the old published version does against today's database:
+
+- "Check for Payments" on Billing calls a function that has been removed. It will show an error.
+- It decides whether electronic billing is "set up" from a table owners can no longer read, so it shows Peachtree as not connected. The current version uses the platform connection and shows it as available.
+- The Medicare claim's 837P still goes through the old per-company payer lookup and old address logic: the same three defects you first reported (wrong address lines, "no_directory_match" with a raw ID, dead fix link).
+- The patient chart has no insurance plan picker.
+
+Recommendation: publish. The old version is the one that is out of step; the new one matches the database.
+
+Things that could still confuse the prospect on the new version:
+
+- Electronic "Submit" in the sandbox queues a test file. Whether it uploads depends on the outside upload worker, which is not in this project. For the demo, show the 837P download instead.
+- "Verify Insurance" has no eligibility service behind it yet, so it is unavailable.
+- Finishing a PCR may also try the Georgia test submission. A failure there never blocks billing, but can show a "Georgia XML was not queued" message. I have not confirmed whether Peachtree is set to use the Georgia path or whether the three Georgia sign-in secrets are set.
+- Gloria Hampton has no insurance plan picked on her chart. The claim should still resolve to Medicare Georgia by default; I have not run the export to confirm.
+- The 30-minute idle sign-out applies during the demo.
+- Not exercised on real files: the payer-list importer, the payment inbox, a real Office Ally payment file. None are on the prospect's path.
+
+## Proposed work (after approval)
+
+1. Sandbox data, Peachtree only
+   - Clear the seen/skipped popup records for Marcus and Darnell (12 rows) so every popup shows fresh.
+   - Put Marcus and Darnell on Unit 7 for the demo dates.
+   - Generate the Mon/Wed/Fri dialysis runs for those dates and assign them to Unit 7, so the Crew Dashboard and PCR have something to open.
+   - Pick Medicare Georgia on Gloria Hampton's chart.
+2. Card text corrections: every item listed under "Wrong or stale", in the popup and help text only. No behaviour changes.
+3. Missing help: make the Crew Schedule Delivery help open; add help for My Certifications; add a popup for 837P Export.
+4. Check the Peachtree 837P download end to end in the preview, then publish.
+
+Optional ideas
+
+- A "Switch to crew view" link in the office account menu and "Back to office" on the crew side, shown only to people who can use both.
+- A "Help" button visible at the top right on the office side, matching the crew side.
+
+## Decisions needed from you
+
+- Sign-in for the prospect: (a) you hand them Marcus's login and they need his authenticator code each time; (b) I add a new manager login for the prospect, who sets up their own authenticator on first sign-in, plus Darnell's login for the crew side; or (c) you run the demo yourself.
+- Demo dates, so the crew days and runs land on the right days.
+- The 45-minute gap wording: enforced or optional.
 
 ## Technical details
-- New columns on `vendor_clearinghouse_settings`; `clearinghouse_settings` / `clearinghouse_credentials` commented DEPRECATED, owner policies removed, no drops.
-- New creator-only inbound 835 table mirroring `clearinghouse_ack_files`; `remittance_files` keeps per-company rows that reference it.
-- `ingest-acks-officeally` gains an 835 branch (same shared secret, Zod-validated body) using the generated `_shared` parser/matcher/poster; `retrieve-remittance-officeally` reduced to a creator "reprocess" entry or removed.
-- Routing core as a pure module in `src/lib`, synced to `_shared` by `scripts/sync-billing-to-edge.sh`, parity-tested like the existing remittance modules.
-- `get_vendor_submitter_envelope` returns a "submission enabled" flag for the Billing button.
-- Company NPI is unique today (no duplicates found); routing treats a duplicate as ambiguous rather than adding a constraint.
-- One defect to fix inside the routing work: the 835 parser reads the provider NPI from an NM1*85 segment. As I understand the 835 format the payee is carried in N1*PE (NPI or Tax ID), so with real files the NPI may come back empty and the current check would be skipped. To be confirmed against a real Office Ally 835 before changing the parser.
 
-## What I cannot determine from the code (for Office Ally or your biller)
-1. **The SFTP worker is not in this project.** Which login it uses, whether it already downloads 835s (it clearly delivers 999s), which folders it reads, and how often it runs.
-2. **Whether Office Ally's web addresses the code calls exist for your account** (remittance file list, credential check, real-time eligibility). None has ever returned data here; your guide describes SFTP.
-3. **How 835s arrive on an aggregator account:** file naming, one file per payer/check or combined, and whether the payee in each transaction is the provider's NPI or Tax ID. A sample file answers all three.
-4. **Whether each provider NPI/Tax ID must be registered with Office Ally under your account before its first claim**, separate from payer enrollment. If yes, a creator-set "cleared to submit" switch per company belongs in step 2.
-5. **Whether real-time eligibility is purchased** and its address.
+- Popups: `src/components/tour/PageTour.tsx`, content in `tourContent.ts`, mounted in `AdminLayout` and `CrewLayout` (crew forces the crew set). State: `user_tour_progress (user_id, page_key, skipped, completed_at)`.
+- Help: `ContextualHelpPanel` + `helpContentQA.ts`. `AdminLayout` asks for `/crew-schedule-admin`, which has no entry; the text sits under `/crew-schedule`. `helpContent.ts` is used only by the share-link run sheet.
+- Crew gate: `CrewRouteGate` / `useCrewViewEligibility` (`crew_assignable` + no unconfirmed certifications). Two-step gate: `MfaEnrollmentGate` for owner, manager, dispatcher, biller.
+- Published commit `aafaf4cd`; old code reads `clearinghouse_settings.is_configured` and invokes `retrieve-remittance-officeally`.
+- Data step uses sandbox rows only; no schema change.
