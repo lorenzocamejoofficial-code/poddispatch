@@ -45,3 +45,11 @@
 - [ ] Dead wizard + owner connection test + owner credential save removed; failures notify creator
 - [ ] "Fetch acknowledgments" button fixed; runbook rewritten
 - Paused at the user's credit check-in: connection/inbox schema applied; parser and pure routing written, not yet wired to ingest or checked. Password row retained by explicit instruction.
+
+# Peachtree sandbox for the prospect (requested 2026-12-22)
+- [x] Prospect owner login (al@medcareems.net), email pre-confirmed, Marcus Webb untouched
+- [x] First sign-in: only the authenticator setup; tour popups suppressed for this login
+- [x] Crew on Unit 7 (Darnell Price + prospect) and runs Dec 22-31; Gloria Hampton on Medicare Georgia
+- [ ] Publish
+- [ ] Not checked past the authenticator screen (enrolling would use up his setup)
+- [ ] Approved-pending: help/tour text corrections listed in .lovable/plan.md (not requested yet)
